@@ -1,0 +1,74 @@
+@import url("https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Nunito:wght@400;500;600;700&display=swap");
+@import url("https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/css/all.min.css");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #0b1622;
+  --panel: #142030;
+  --panel-2: #20334d;
+  --panel-3: #2a3f5c;
+  --line: rgb(255 255 255 / 0.08);
+  --line-2: #3e526c;
+  --ink: #e8eef4;
+  --soft: #a0b1c5;
+  --mute: #8097b2;
+  --accent: #26a3d6;
+  --accent-2: #3caedc;
+  --sub: #0084b9;
+  --dub: #b1495c;
+  --gold: #ffc107;
+  --gray: #101925;
+}
+
+* { border-color: var(--line); }
+
+html { color-scheme: dark; scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--soft);
+  font-family: "Nunito", "Archivo", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, .font-display { font-family: "Bebas Neue", "Nunito", sans-serif; letter-spacing: 0.02em; }
+
+* { scrollbar-width: thin; scrollbar-color: var(--panel-3) transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb { background: var(--panel-3); border-radius: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+@layer components {
+  .wrap { @apply mx-auto w-full max-w-site px-4 sm:px-6; }
+  .card { @apply rounded bg-panel border border-line transition-transform duration-200; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-sm bg-accent px-4 py-2 font-semibold text-white transition hover:bg-accent-2 active:scale-[0.98]; }
+  .btn-soft { @apply inline-flex items-center justify-center gap-2 rounded-sm bg-panel-2 px-4 py-2 font-semibold text-ink border border-line transition hover:bg-panel-3; }
+  .chip { @apply inline-flex items-center gap-1 rounded-sm border border-line bg-panel-2 px-2.5 py-1 text-xs font-medium text-soft transition hover:border-line-2 hover:text-ink; }
+  /* anikoto ep-status badges: skewed background, upright text */
+  .ep-status { position: relative; display: inline-flex; align-items: center; gap: 3px; padding: 0 4px; height: 1.29rem; line-height: 1.29rem; margin-right: 4px; border-radius: 1.5px; font-size: 11px; font-weight: 600; color: rgb(255 255 255 / 0.85); vertical-align: middle; }
+  .ep-status::before { content: ""; position: absolute; left: -2.5px; top: 0; width: calc(100% + 5px); height: 1.29rem; border-radius: 1.5px; transform: skewX(345deg); z-index: 0; }
+  .ep-status > *, .ep-status { z-index: 1; }
+  .ep-status::before { z-index: 0; }
+  .ep-status.sub::before { background: var(--sub); }
+  .ep-status.dub::before { background: var(--dub); }
+  .ep-status.total::before { background: var(--panel-3); }
+  .ep-status.total { color: rgb(255 255 255 / 0.6); }
+  .badge-sub { @apply ep-status; }
+  .badge-sub::before { background: var(--sub); }
+  .badge-dub { @apply ep-status; }
+  .badge-dub::before { background: var(--dub); }
+  .skeleton { @apply animate-pulse rounded bg-panel-2; }
+  .section-title { @apply font-display tracking-wide text-soft; font-size: 1.5rem; font-weight: 600; text-transform: uppercase; }
+}
+
+.hscroll { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; }
+.hscroll > * { scroll-snap-align: start; flex: 0 0 auto; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
