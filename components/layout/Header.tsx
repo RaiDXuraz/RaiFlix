@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SITE_NAME } from "@/lib/config";
 
@@ -28,7 +28,43 @@ const GENRES = [
 export function Header() {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
+  const [browseOpen, setBrowseOpen] = useState(false);
+  const browseRef = useRef<HTMLDetailsElement>(null);
+  const mobileRef = useRef<HTMLElement>(null);
   const router = useRouter();
+
+  useEffect(() => {
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target as Node;
+
+      if (browseOpen && browseRef.current && !browseRef.current.contains(target)) {
+        setBrowseOpen(false);
+      }
+
+      if (
+        open &&
+        mobileRef.current &&
+        !mobileRef.current.contains(target) &&
+        !(target instanceof Element && target.closest('[aria-label="Open menu"]'))
+      ) {
+        setOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setBrowseOpen(false);
+        setOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [browseOpen, open]);
 
   function onSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -65,11 +101,22 @@ export function Header() {
           >
             Home
           </Link>
-          <details className="group relative">
-            <summary className="cursor-pointer list-none rounded-sm px-3 py-2 text-sm text-soft hover:bg-panel-2 hover:text-ink">
+          <details ref={browseRef} className="group relative" open={browseOpen}>
+            <summary
+              className="cursor-pointer list-none rounded-sm px-3 py-2 text-sm text-soft hover:bg-panel-2 hover:text-ink"
+              onClick={(event) => {
+                event.preventDefault();
+                setBrowseOpen((value) => !value);
+              }}
+            >
               Browse ▾
             </summary>
-            <div className="absolute left-0 top-full z-50 mt-1 w-[560px] rounded bg-panel p-4 shadow-xl ring-1 ring-line">
+            <div
+              className="absolute left-0 top-full z-50 mt-1 w-[560px] rounded bg-panel p-4 shadow-xl ring-1 ring-line"
+              onClick={(event) => {
+                if ((event.target as Element).closest("a")) setBrowseOpen(false);
+              }}
+            >
               <div className="grid grid-cols-3 gap-4">
                 <div>
                   <h3 className="mb-2 text-xs font-bold uppercase text-mute">
@@ -219,6 +266,7 @@ export function Header() {
 
       {open && (
         <nav
+          ref={mobileRef}
           className="border-t border-line bg-panel p-3 md:hidden"
           aria-label="Mobile"
         >
