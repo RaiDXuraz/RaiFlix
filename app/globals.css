@@ -61,6 +61,12 @@ h1, h2, h3, .font-display { font-family: "Bebas Neue", "Nunito", sans-serif; let
   .badge-dub { @apply ep-status; }
   .badge-dub::before { background: var(--dub); }
   .skeleton { @apply animate-pulse rounded bg-panel-2; }
+  .poster-shimmer {
+    background-image: linear-gradient(100deg, var(--panel-2) 30%, var(--panel-3) 50%, var(--panel-2) 70%);
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    animation: poster-shimmer 1.4s linear infinite;
+  }
   .section-title { @apply font-display tracking-wide text-soft; font-size: 1.5rem; font-weight: 600; text-transform: uppercase; }
 }
 
@@ -68,6 +74,11 @@ h1, h2, h3, .font-display { font-family: "Bebas Neue", "Nunito", sans-serif; let
 .hscroll > * { scroll-snap-align: start; flex: 0 0 auto; }
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+@keyframes poster-shimmer {
+  from { background-position: 160% 0; }
+  to { background-position: -60% 0; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

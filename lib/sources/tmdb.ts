@@ -82,14 +82,20 @@ function mapTV(m: any): Media {
 
 interface TmdbList { results?: unknown[] }
 
+function hasReleased(value: unknown): boolean {
+  const m = value as { release_date?: string; first_air_date?: string };
+  const date = m.release_date || m.first_air_date;
+  return Boolean(date && date <= new Date().toISOString().slice(0, 10));
+}
+
 async function listMovies(path: string, params: Record<string, string | number | undefined>, revalidate?: number): Promise<Media[]> {
   const data = await tmdbFetch<TmdbList>(path, params, revalidate);
-  return (data?.results || []).map(mapMovie);
+  return (data?.results || []).filter(hasReleased).map(mapMovie);
 }
 
 async function listTV(path: string, params: Record<string, string | number | undefined>, revalidate?: number): Promise<Media[]> {
   const data = await tmdbFetch<TmdbList>(path, params, revalidate);
-  return (data?.results || []).map(mapTV);
+  return (data?.results || []).filter(hasReleased).map(mapTV);
 }
 
 // ---------- movies ----------
@@ -128,6 +134,7 @@ export async function searchTmdb(query: string, page = 1): Promise<Media[]> {
   const data = await tmdbFetch<TmdbList>(`/search/multi`, { query, page, include_adult: "false" }, 60);
   const out: Media[] = [];
   for (const r of data?.results || []) {
+    if (!hasReleased(r)) continue;
     const anyR = r as { media_type?: string };
     if (anyR.media_type === "movie") out.push(mapMovie(r));
     else if (anyR.media_type === "tv") out.push(mapTV(r));

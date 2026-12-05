@@ -4,7 +4,7 @@ import { TopAnime } from "@/components/media/TopAnime";
 import { TopTables } from "@/components/media/TopTables";
 import { hasTmdb } from "@/lib/config";
 import {
-  getTrendingAnime, getPopularAnime, getTopAiring, getNewEpisodes, getAnimeMovies, getCompletedAnime, getUpcomingAnime, getMostFavoriteAnime, getRecentlyAddedAnime,
+  getTrendingAnime, getPopularAnime, getTopAiring, getNewEpisodes, getAnimeMovies, getCompletedAnime, getMostFavoriteAnime, getRecentlyAddedAnime,
 } from "@/lib/sources/anilist";
 import { getTrendingMovies, getTrendingTV, getPopularMovies, getPopularTV } from "@/lib/sources/tmdb";
 
@@ -14,8 +14,8 @@ export default async function HomePage() {
   const movieRequest = hasTmdb
     ? Promise.all([getTrendingMovies("week"), getTrendingTV("week"), getPopularMovies(), getPopularTV()])
     : Promise.resolve([[], [], [], []]);
-  const [trending, topAiring, popular, newEps, animeMovies, completed, upcoming, favorites, recentlyAdded] = await Promise.all([
-    getTrendingAnime(12), getTopAiring(12), getPopularAnime(12), getNewEpisodes(12), getAnimeMovies(12), getCompletedAnime(12), getUpcomingAnime(12), getMostFavoriteAnime(12), getRecentlyAddedAnime(12),
+  const [trending, topAiring, popular, newEps, animeMovies, completed, favorites, recentlyAdded] = await Promise.all([
+    getTrendingAnime(12), getTopAiring(12), getPopularAnime(12), getNewEpisodes(12), getAnimeMovies(12), getCompletedAnime(12), getMostFavoriteAnime(12), getRecentlyAddedAnime(12),
   ]);
 
   const [movies, tv, popularMovies, popularTV] = await movieRequest;
@@ -40,7 +40,6 @@ export default async function HomePage() {
             <SectionRow title="Top airing" items={topAiring} href="/top-airing" />
             {hasTmdb && <SectionRow title="Trending movies" items={movies || []} href="/movies" />}
             {hasTmdb && <SectionRow title="Trending series" items={tv || []} href="/series" />}
-            <SectionRow title="Upcoming anime" items={upcoming} href="/top-upcoming" />
             <SectionRow title="Anime movies" items={animeMovies} href="/anime-movies" />
 
             <TopTables tabs={[

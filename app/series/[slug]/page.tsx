@@ -16,7 +16,7 @@ export default async function SeriesDetailsPage({ params }: { params: { slug: st
   return (
     <div className="wrap py-6">
       <div className="grid gap-6 md:grid-cols-[220px_1fr]">
-        <div className="aspect-[2/3] overflow-hidden rounded bg-panel-2 ring-1 ring-line">{m.poster && <img src={m.poster} alt={title} className="h-full w-full object-cover" />}</div>
+        <div className="aspect-[2/3] overflow-hidden rounded poster-shimmer ring-1 ring-line">{m.poster && <img src={m.poster} alt={title} className="h-full w-full object-cover" />}</div>
         <div>
           <span className="chip">{kindLabel(m.kind)}</span>
           <h1 className="mt-3 text-3xl font-extrabold">{title}</h1>
@@ -38,7 +38,7 @@ export default async function SeriesDetailsPage({ params }: { params: { slug: st
           <div className="hscroll">
             {m.seasons!.map((s) => (
               <Link key={s.number} href={`/series/${m.slug}/watch?season=${s.number}&episode=1`} className="card w-[160px] p-3 hover:-translate-y-1">
-                <div className="aspect-[2/3] w-full overflow-hidden rounded bg-panel-2">{s.poster && <img src={s.poster} alt="" className="h-full w-full object-cover" />}</div>
+                <div className="aspect-[2/3] w-full overflow-hidden rounded poster-shimmer">{s.poster && <img src={s.poster} alt="" className="h-full w-full object-cover" />}</div>
                 <div className="mt-2 text-sm font-semibold">Season {s.number}</div>
                 <div className="text-xs text-mute">{s.episodeCount} episodes</div>
               </Link>

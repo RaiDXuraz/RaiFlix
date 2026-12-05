@@ -55,7 +55,7 @@ export function TopAnime({ title = "Top anime" }: { title?: string }) {
           <li key={`${m.source}-${m.id}`}>
             <Link prefetch={false} href={href(m)} className="flex items-center gap-2.5 rounded p-1.5 hover:bg-panel-2">
               <span className="w-5 shrink-0 text-center text-sm font-bold text-mute">{i + 2}</span>
-              <span className="h-12 w-9 shrink-0 overflow-hidden rounded bg-panel-2">{m.poster && <img src={m.poster} alt="" className="h-full w-full object-cover" />}</span>
+              <span className="h-12 w-9 shrink-0 overflow-hidden rounded poster-shimmer">{m.poster && <img src={m.poster} alt="" className="h-full w-full object-cover" />}</span>
               <span className="min-w-0 flex-1">
                 <span className="line-clamp-1 text-sm font-semibold text-ink">{displayTitle(m)}</span>
                 <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-soft">

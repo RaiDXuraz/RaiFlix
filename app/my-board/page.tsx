@@ -36,7 +36,7 @@ export default function MyBoardPage() {
               const pct = r.duration ? Math.min(100, Math.round((r.currentTime / r.duration) * 100)) : 0;
               return (
                 <Link key={r.key} href={r.href || "/"} className="card flex gap-3 p-2 hover:-translate-y-1">
-                  <div className="h-20 w-14 shrink-0 overflow-hidden rounded bg-panel-2">{r.poster && <img src={r.poster} alt="" className="h-full w-full object-cover" />}</div>
+                  <div className="h-20 w-14 shrink-0 overflow-hidden rounded poster-shimmer">{r.poster && <img src={r.poster} alt="" className="h-full w-full object-cover" />}</div>
                   <div className="min-w-0 flex-1">
                     <div className="line-clamp-1 text-sm font-semibold">{r.title}</div>
                     <div className="text-xs text-mute">{r.season ? `S${r.season} ` : ""}{r.episode ? `E${r.episode} ` : ""}{fmt(r.currentTime)} / {fmt(r.duration)}</div>

@@ -16,7 +16,7 @@ export function DetailsView({ m }: { m: MediaDetails }) {
         </div>
         <div className="wrap relative pt-24">
           <div className="grid gap-6 md:grid-cols-[220px_1fr]">
-            <div className="aspect-[2/3] overflow-hidden rounded bg-panel-2 ring-1 ring-line">
+            <div className="aspect-[2/3] overflow-hidden rounded poster-shimmer ring-1 ring-line">
               {m.poster && <img src={m.poster} alt={title} className="h-full w-full object-cover" />}
             </div>
             <div>
@@ -72,7 +72,7 @@ export function DetailsView({ m }: { m: MediaDetails }) {
               <div className="hscroll">
                 {m.relations!.slice(0, 12).map((r) => (
                   <Link key={`${r.source}-${r.id}`} href={r.kind === "anime-movie" ? `/anime-movie/${r.slug}` : `/anime/${r.slug}`} className="w-[150px]">
-                    <div className="aspect-[2/3] overflow-hidden rounded bg-panel-2">{r.poster && <img src={r.poster} alt="" className="h-full w-full object-cover" />}</div>
+                    <div className="aspect-[2/3] overflow-hidden rounded poster-shimmer">{r.poster && <img src={r.poster} alt="" className="h-full w-full object-cover" />}</div>
                     <div className="mt-1 line-clamp-2 text-sm">{displayTitle(r)}</div>
                   </Link>
                 ))}

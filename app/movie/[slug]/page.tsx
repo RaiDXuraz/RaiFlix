@@ -16,7 +16,7 @@ export default async function MovieDetailsPage({ params }: { params: { slug: str
   return (
     <div className="wrap py-6">
       <div className="grid gap-6 md:grid-cols-[220px_1fr]">
-        <div className="aspect-[2/3] overflow-hidden rounded bg-panel-2 ring-1 ring-line">{m.poster && <img src={m.poster} alt={title} className="h-full w-full object-cover" />}</div>
+        <div className="aspect-[2/3] overflow-hidden rounded poster-shimmer ring-1 ring-line">{m.poster && <img src={m.poster} alt={title} className="h-full w-full object-cover" />}</div>
         <div>
           <span className="chip">{kindLabel(m.kind)}</span>
           <h1 className="mt-3 text-3xl font-extrabold">{title}</h1>

@@ -113,6 +113,33 @@ export function Player(props: PlayerProps) {
   const [showOutroSkip, setShowOutroSkip] = useState(false);
   const [autoSkip, setAutoSkip] = useState(true);
   const [autoNext, setAutoNext] = useState(true);
+  const [skipLookup, setSkipLookup] = useState<{
+    key: string; intro?: { start: number; end: number }; outro?: { start: number; end: number };
+  } | null>(null);
+  const skipKey = `${ids.malId}:${episode}:${server || ""}`;
+  const intro = play?.intro || (skipLookup?.key === skipKey ? skipLookup.intro : undefined);
+  const outro = play?.outro || (skipLookup?.key === skipKey ? skipLookup.outro : undefined);
+  useEffect(() => {
+    if (kind !== "anime" || !ids.malId || mode !== "hls") return;
+    const controller = new AbortController();
+    const query = new URLSearchParams({ episodeLength: "0" });
+    query.append("types[]", "op");
+    query.append("types[]", "ed");
+    fetch(`https://api.aniskip.com/v2/skip-times/${encodeURIComponent(ids.malId)}/${episode}?${query}`, { signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = await res.json() as { results?: { skipType: string; interval: { startTime: number; endTime: number } }[] };
+        const result: NonNullable<typeof skipLookup> = { key: skipKey };
+        for (const item of data.results || []) {
+          const start = item.interval?.startTime, end = item.interval?.endTime;
+          if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start) continue;
+          if (item.skipType === "op") result.intro = { start, end };
+          if (item.skipType === "ed") result.outro = { start, end };
+        }
+        if (!controller.signal.aborted) setSkipLookup(result);
+      }).catch(() => {});
+    return () => controller.abort();
+  }, [kind, ids.malId, episode, mode, skipKey]);
   const [startAt] = useState<number>(() => {
     if (!progressKey) return 0;
     const list = readLocal<ContinueRecord[]>(CONTINUE_KEY, []);
@@ -285,7 +312,6 @@ export function Player(props: PlayerProps) {
     const v = videoRef.current; if (!v) return;
     saveProgress();
     const t = v.currentTime;
-    const intro = play?.intro; const outro = play?.outro;
     setShowIntroSkip(Boolean(intro && t >= intro.start && t < intro.end));
     setShowOutroSkip(Boolean(outro && t >= outro.start && t < outro.end));
     if (intro) {
@@ -349,11 +375,11 @@ export function Player(props: PlayerProps) {
               </div>
             )}
             {notice && <div className="absolute left-2 top-2 rounded bg-panel/90 px-2 py-1 text-xs text-warn">{notice}</div>}
-            {showIntroSkip && play?.intro && (
-              <button className="absolute bottom-16 right-3 rounded bg-accent px-3 py-1.5 text-sm font-bold text-[#fff]" onClick={() => { if (videoRef.current) videoRef.current.currentTime = play.intro!.end; }}>Skip intro</button>
+            {showIntroSkip && intro && (
+              <button className="absolute bottom-16 right-3 rounded bg-accent px-3 py-1.5 text-sm font-bold text-[#fff]" onClick={() => { if (videoRef.current) videoRef.current.currentTime = intro.end; }}>Skip intro</button>
             )}
-            {showOutroSkip && play?.outro && (
-              <button className="absolute bottom-16 right-3 rounded bg-accent px-3 py-1.5 text-sm font-bold text-[#fff]" onClick={() => { if (videoRef.current) videoRef.current.currentTime = play.outro!.end; }}>Skip outro</button>
+            {showOutroSkip && outro && (
+              <button className="absolute bottom-16 right-3 rounded bg-accent px-3 py-1.5 text-sm font-bold text-[#fff]" onClick={() => { if (videoRef.current) videoRef.current.currentTime = outro.end; }}>Skip outro</button>
             )}
           </>
         ) : (
@@ -460,10 +486,10 @@ export function Player(props: PlayerProps) {
         )}
       </div>
 
-      {kind === "anime" && mode === "hls" && !loading && play && !play.intro && !play.outro && (
+      {kind === "anime" && mode === "hls" && !loading && play && !intro && !outro && (
         <section aria-label="Skip timing information" className="mt-3 rounded border border-line bg-panel p-3 text-sm">
           <h3 className="mb-1 font-semibold text-ink">Intro &amp; outro skipping</h3>
-          <p className="text-mute">Skip timings unavailable for this server. Try another server to use manual or automatic skipping.</p>
+          <p className="text-mute">No intro/outro timings are currently available for this episode from the server or AniSkip.</p>
         </section>
       )}
 

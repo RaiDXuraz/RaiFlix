@@ -38,7 +38,7 @@ export default async function SchedulePage() {
               {list.map((e, i) => (
                 <a key={`${e.media.id}-${e.episode}-${i}`} href={mediaHref(e.media)} className="flex items-center gap-3 rounded border border-line bg-panel p-2 hover:bg-panel-2">
                   <div className="w-16 shrink-0 rounded bg-panel-2 p-1 text-center text-xs font-bold text-accent">{new Date(e.airingAt * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div>
-                  <div className="h-12 w-9 shrink-0 overflow-hidden rounded bg-panel-2">{e.media.poster && <img src={e.media.poster} alt="" className="h-full w-full object-cover" />}</div>
+                  <div className="h-12 w-9 shrink-0 overflow-hidden rounded poster-shimmer">{e.media.poster && <img src={e.media.poster} alt="" className="h-full w-full object-cover" />}</div>
                   <div className="min-w-0 flex-1">
                     <div className="line-clamp-1 text-sm font-semibold">{displayTitle(e.media)}</div>
                     <div className="text-xs text-mute">{kindLabel(e.media.kind, e.media.format)} · Episode {e.episode}</div>

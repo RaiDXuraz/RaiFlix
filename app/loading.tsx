@@ -1,11 +1,10 @@
 export default function Loading() {
   return (
-    <div className="wrap py-6" role="status" aria-label="Loading page">
-      <div className="skeleton mb-6 h-48 w-full rounded" />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
-        {Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton aspect-[2/3] rounded" />)}
+    <div className="wrap flex min-h-[60vh] items-center justify-center py-10" role="status" aria-label="Loading page">
+      <div className="flex items-center gap-3 text-sm text-mute">
+        <span className="h-5 w-5 animate-spin rounded-full border-2 border-panel-3 border-t-accent" aria-hidden />
+        <span>Loading…</span>
       </div>
-      <span className="sr-only">Loading page...</span>
     </div>
   );
 }

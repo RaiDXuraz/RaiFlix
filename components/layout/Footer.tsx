@@ -7,7 +7,10 @@ export function Footer() {
       <div className="wrap py-10 text-sm text-soft">
         <div className="grid gap-8 md:grid-cols-4">
           <div>
-            <div className="mb-2 flex items-center gap-2 font-extrabold text-ink"><span className="grid h-7 w-7 place-items-center rounded bg-accent text-[#fff]">▶</span>{SITE_NAME}</div>
+            <div className="mb-2 flex items-center gap-2 font-extrabold text-ink">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/raiflix-logo.png" alt="RaiFlix" className="h-8 w-auto" />
+            </div>
             <p className="text-mute">Anime, movies &amp; series in one place. Streaming powered by third-party sources.</p>
           </div>
           <div>

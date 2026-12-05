@@ -21,7 +21,7 @@ export function TopTables({ tabs }: { tabs: Tab[] }) {
       <div className="grid grid-cols-1 gap-1.5">
         {cur.items.slice(0, 5).map((m) => (
           <Link key={`${m.source}-${m.id}`} href={mediaHref(m)} className="flex items-center gap-3 rounded p-2 hover:bg-panel-2">
-            <span className="h-14 w-10 shrink-0 overflow-hidden rounded bg-panel-2">{m.poster && <img src={m.poster} alt="" className="h-full w-full object-cover" />}</span>
+            <span className="h-14 w-10 shrink-0 overflow-hidden rounded poster-shimmer">{m.poster && <img src={m.poster} alt="" className="h-full w-full object-cover" />}</span>
             <span className="min-w-0 flex-1">
               <span className="line-clamp-1 text-sm font-semibold text-ink">{displayTitle(m)}</span>
               <span className="mt-1 flex items-center gap-1.5 text-[11px] text-soft">

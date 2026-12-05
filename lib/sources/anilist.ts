@@ -93,7 +93,7 @@ async function pageMedia(args: string, variables: Record<string, unknown>, reval
     variables,
     revalidate,
   );
-  return (data?.Page?.media || []).map(mapAnime);
+  return (data?.Page?.media || []).map(mapAnime).filter((m) => m.status !== "NOT_YET_RELEASED");
 }
 
 export const getTrendingAnime = (perPage = 12, page = 1) =>
@@ -131,7 +131,7 @@ export async function getAnimeByGenre(genre: string, perPage = 24, page = 1): Pr
     `query ($page: Int, $perPage: Int, $genre: String) { Page(page: $page, perPage: $perPage) { media(type: ANIME, genre: $genre, sort: POPULARITY_DESC) { ${MEDIA_FIELDS} } } }`,
     { genre, perPage, page },
   );
-  return (data?.Page?.media || []).map(mapAnime);
+  return (data?.Page?.media || []).map(mapAnime).filter((m) => m.status !== "NOT_YET_RELEASED");
 }
 
 export async function searchAnime(query: string, perPage = 24, page = 1): Promise<Media[]> {
@@ -140,7 +140,7 @@ export async function searchAnime(query: string, perPage = 24, page = 1): Promis
     { search: query, perPage, page },
     60,
   );
-  return (data?.Page?.media || []).map(mapAnime);
+  return (data?.Page?.media || []).map(mapAnime).filter((m) => m.status !== "NOT_YET_RELEASED");
 }
 
 export async function getAnimeGenres(): Promise<string[]> {

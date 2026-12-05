@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { SITE_NAME } from "@/lib/config";
 import { displayTitle, kindLabel, mediaHref, type Media } from "@/lib/models/media";
 
 const GENRES = [
@@ -114,14 +113,9 @@ export function Header() {
         >
           ☰
         </button>
-        <Link
-          href="/"
-          className="flex items-center gap-2 font-extrabold tracking-tight"
-        >
-          <span className="grid h-8 w-8 place-items-center rounded bg-accent text-[#fff]">
-            RF
-          </span>
-          <span className="hidden sm:inline">{SITE_NAME}</span>
+        <Link href="/" className="flex items-center" aria-label="RaiFlix home">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/raiflix-logo.png" alt="RaiFlix" className="h-8 w-auto sm:h-9" />
         </Link>
 
         <nav

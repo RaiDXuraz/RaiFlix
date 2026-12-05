@@ -9,12 +9,12 @@ export function MediaCard({ media, pref = "en", compact = false }: { media: Medi
   const total = media.episodes ?? null;
   return (
     <Link href={mediaHref(media)} className={`group block w-full ${compact ? "w-[140px]" : ""}`}>
-      <div className="relative aspect-[2/3] overflow-hidden rounded bg-panel-2 ring-1 ring-line transition group-hover:-translate-y-1 group-hover:ring-accent">
+      <div className="relative aspect-[2/3] overflow-hidden rounded poster-shimmer ring-1 ring-line transition group-hover:-translate-y-1 group-hover:ring-accent">
         {media.poster ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={media.poster} alt={title} loading="lazy" className="h-full w-full object-cover" />
         ) : (
-          <div className="grid h-full w-full place-items-center text-xs text-mute">No image</div>
+          <div className="grid h-full w-full place-items-center bg-panel-2 text-xs text-mute">No image</div>
         )}
         <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-1 bg-gradient-to-t from-black/85 to-transparent p-1.5 pt-6">
           <span className="flex flex-wrap items-center gap-1">
