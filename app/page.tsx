@@ -11,13 +11,14 @@ import { getTrendingMovies, getTrendingTV, getPopularMovies, getPopularTV } from
 export const revalidate = 300;
 
 export default async function HomePage() {
+  const movieRequest = hasTmdb
+    ? Promise.all([getTrendingMovies("week"), getTrendingTV("week"), getPopularMovies(), getPopularTV()])
+    : Promise.resolve([[], [], [], []]);
   const [trending, topAiring, popular, newEps, animeMovies, completed, upcoming, favorites, recentlyAdded] = await Promise.all([
     getTrendingAnime(12), getTopAiring(12), getPopularAnime(12), getNewEpisodes(12), getAnimeMovies(12), getCompletedAnime(12), getUpcomingAnime(12), getMostFavoriteAnime(12), getRecentlyAddedAnime(12),
   ]);
 
-  const [movies, tv, popularMovies, popularTV] = hasTmdb
-    ? await Promise.all([getTrendingMovies("week"), getTrendingTV("week"), getPopularMovies(), getPopularTV()])
-    : [[], [], [], []];
+  const [movies, tv, popularMovies, popularTV] = await movieRequest;
 
   const heroPool = [...trending.slice(0, 7), ...(movies || []).slice(0, 2)];
 
@@ -56,7 +57,7 @@ export default async function HomePage() {
           </div>
 
           <aside className="space-y-6">
-            <TopAnime items={popular} />
+            <TopAnime />
           </aside>
         </div>
       </div>

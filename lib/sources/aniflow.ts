@@ -19,11 +19,15 @@ export interface AniflowSubtitle {
   countryCode?: string;
   flag?: string;
   url: string; // Aniflow-relative proxied WebVTT
+  subtitleUrl?: string; // alternate field name some servers use
   direct_url?: string;
   default?: boolean;
+  isDefault?: boolean;
 }
 
 export interface AniflowSource {
+  intro?: { start: number; end: number } | null;
+  outro?: { start: number; end: number } | null;
   id: string;
   server?: string;
   name?: string;
@@ -155,21 +159,65 @@ export function downloadUrl(kind: "anime" | "movie" | "tv", ids: { idSource?: "a
 
 // ---------- JSON play APIs ----------
 
-async function getPlay(url: string): Promise<AniflowPlay | null> {
+const pendingPlay = new Map<string, Promise<AniflowPlay | null>>();
+const recentPlay = new Map<string, { expires: number; play: AniflowPlay }>();
+
+function getPlay(url: string): Promise<AniflowPlay | null> {
+  const cached = recentPlay.get(url);
+  if (cached && cached.expires > Date.now()) return Promise.resolve(cached.play);
+  const pending = pendingPlay.get(url);
+  if (pending) return pending;
+  const request = fetchPlay(url).then((play) => {
+    if (play) {
+      if (recentPlay.size >= 100) recentPlay.delete(recentPlay.keys().next().value!);
+      recentPlay.set(url, { play, expires: Date.now() + 30000 });
+    }
+    return play;
+  }).finally(() => pendingPlay.delete(url));
+  pendingPlay.set(url, request);
+  return request;
+}
+
+async function fetchPlay(url: string): Promise<AniflowPlay | null> {
   try {
-    const res = await fetch(url, { next: { revalidate: 60 } });
-    if (!res.ok) return null;
-    const json = (await res.json()) as AniflowPlay;
-    return json?.success ? normalizePlay(json) : null;
-  } catch {
-    return null;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 45000);
+    try {
+      const res = await fetch(url, { cache: "no-store", signal: controller.signal });
+      if (!res.ok) throw new Error(`Streaming provider returned HTTP ${res.status}. Please retry later.`);
+      const json = (await res.json()) as AniflowPlay;
+      return json?.success ? normalizePlay(json) : null;
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      throw new Error("Streaming provider timed out. Please retry or use the Embed player.");
+    }
+    throw error;
   }
+}
+
+// normalize a subtitle entry: pick a URL from either field, make it absolute, give it an id
+function normalizeSubtitle(s: AniflowSubtitle, i: number, abs: (u?: string) => string | undefined): AniflowSubtitle {
+  const raw = s.url || s.subtitleUrl;
+  return { ...s, id: s.id || `sub-${i}`, url: abs(raw) || raw || "", default: s.default ?? s.isDefault };
 }
 
 function normalizePlay(p: AniflowPlay): AniflowPlay {
   const abs = (u?: string) => (u ? aniflowUrl(u) : u);
+  const stream = p.m3u8 || p.streamUrl || p.videoUrl || p.url;
+  const active = [...(p.sources || []), ...(p.allServers || [])].find((s) =>
+    p.serverId ? s.id === p.serverId : Boolean(stream && [s.m3u8, s.videoUrl, s.url].includes(stream)),
+  );
+  const range = (value?: { start: number; end: number } | null) => {
+    const start = Number(value?.start), end = Number(value?.end);
+    return Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end > start ? { start, end } : null;
+  };
   return {
     ...p,
+    intro: range(p.intro) || range(active?.intro),
+    outro: range(p.outro) || range(active?.outro),
     streamUrl: abs(p.streamUrl),
     url: abs(p.url),
     m3u8: abs(p.m3u8),
@@ -177,13 +225,20 @@ function normalizePlay(p: AniflowPlay): AniflowPlay {
     videoUrl: abs(p.videoUrl),
     m3u8Endpoint: abs(p.m3u8Endpoint),
     fullM3u8Endpoint: abs(p.fullM3u8Endpoint),
-    subtitles: (p.subtitles || []).map((s) => ({ ...s, url: abs(s.url) || s.url })),
+    subtitles: (p.subtitles || []).map((s, i) => normalizeSubtitle(s, i, abs)),
     sources: (p.sources || []).map((s) => ({
       ...s,
       videoUrl: abs(s.videoUrl),
       m3u8: abs(s.m3u8),
       url: abs(s.url),
-      subtitles: (s.subtitles || []).map((x) => ({ ...x, url: abs(x.url) || x.url })),
+      subtitles: (s.subtitles || []).map((x, i) => normalizeSubtitle(x, i, abs)),
+    })),
+    allServers: (p.allServers || []).map((s) => ({
+      ...s,
+      videoUrl: abs(s.videoUrl),
+      m3u8: abs(s.m3u8),
+      url: abs(s.url),
+      subtitles: (s.subtitles || []).map((x, i) => normalizeSubtitle(x, i, abs)),
     })),
   };
 }
@@ -198,14 +253,22 @@ export async function getAnimePlay(opts: { anilistId?: string; malId?: string; e
   return getPlay(`${ANIFLOW_BASE_URL}/api/anime/play?${q.toString()}`);
 }
 
+function normAudio(audio?: string, fallback = "en"): string {
+  if (!audio) return fallback;
+  const a = audio.toLowerCase();
+  if (a === "english" || a === "en") return "en";
+  if (a === "japanese" || a === "jp" || a === "ja") return "jp";
+  return audio;
+}
+
 export async function getMoviePlay(opts: { tmdbId: string; audio?: string; server?: string }): Promise<AniflowPlay | null> {
-  const q = new URLSearchParams({ tmdb_id: opts.tmdbId, audio: opts.audio ?? "en" });
+  const q = new URLSearchParams({ tmdb_id: opts.tmdbId, audio: normAudio(opts.audio) });
   if (opts.server) q.set("server", opts.server);
   return getPlay(`${ANIFLOW_BASE_URL}/api/movie/play?${q.toString()}`);
 }
 
 export async function getTVPlay(opts: { tmdbId: string; season?: number; episode?: number; audio?: string; server?: string }): Promise<AniflowPlay | null> {
-  const q = new URLSearchParams({ tmdb_id: opts.tmdbId, season: String(opts.season ?? 1), episode: String(opts.episode ?? 1), audio: opts.audio ?? "en" });
+  const q = new URLSearchParams({ tmdb_id: opts.tmdbId, season: String(opts.season ?? 1), episode: String(opts.episode ?? 1), audio: normAudio(opts.audio) });
   if (opts.server) q.set("server", opts.server);
   return getPlay(`${ANIFLOW_BASE_URL}/api/tv/play?${q.toString()}`);
 }

@@ -23,7 +23,7 @@ export default async function WatchAnimeMoviePage({ params }: { params: { slug: 
         episode={1}
         poster={m.poster}
         backdrop={m.banner}
-        audioDefault="english"
+        audioDefault="japanese"
         progressKey={`anime-movie:${m.id}`}
         saveHref={`${mediaHref(m)}/watch`}
       />

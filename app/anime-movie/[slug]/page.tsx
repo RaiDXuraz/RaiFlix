@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { displayTitle } from "@/lib/models/media";
 import { getAnimeById } from "@/lib/sources/anilist";
 import { idFromSlug } from "@/lib/utils";
-import { DetailsView } from "@/app/anime/[slug]/page";
+import { DetailsView } from "@/components/media/DetailsView";
 
 export const revalidate = 300;
 

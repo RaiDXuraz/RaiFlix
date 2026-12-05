@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Hls from "hls.js";
 import type { AniflowPlay, AniflowSource, AniflowAudioTrack, AniflowSubtitle } from "@/lib/sources/aniflow";
 import { embedAnimeUrl, embedMovieUrl, embedTVUrl, playerCommand } from "@/lib/sources/aniflow";
@@ -35,17 +35,58 @@ interface ContinueRecord {
   ids?: PlayerProps["ids"]; streamKind?: StreamKind; href?: string;
 }
 
-function buildEmbedSrc(props: PlayerProps, audio: string, server?: string, startAt?: number): string {
+function subtitleKey(s: AniflowSubtitle): string {
+  return s.url || s.id;
+}
+
+// a "supported" subtitle is a real text track (VTT/SRT), not a thumbnail sprite or preview file
+function isSupportedSubtitle(s: AniflowSubtitle): boolean {
+  const url = (s.url || "").toLowerCase();
+  if (!url) return false;
+  if (/thumbnail|sprite|preview|storyboard/.test(url)) return false;
+  // allow .vtt/.srt or aniflow proxy; reject obvious non-text assets
+  if (/\.(png|jpg|jpeg|gif|webp|m3u8|ts|mp4|ass|ssa)(\?|$)/i.test(url)) return false;
+  return true;
+}
+
+function isEnglishSubtitle(s: AniflowSubtitle): boolean {
+  const lang = (s.language || "").toLowerCase();
+  const label = (s.label || "").toLowerCase();
+  const cc = (s.countryCode || "").toLowerCase();
+  return (
+    lang === "en" ||
+    lang === "eng" ||
+    lang === "english" ||
+    label.includes("english") ||
+    cc === "gb" ||
+    cc === "us" ||
+    cc === "en"
+  );
+}
+
+function pickEnglishSubtitle(list: AniflowSubtitle[]): AniflowSubtitle | null {
+  const english = list.filter(isEnglishSubtitle);
+  const hasReferer = (s: AniflowSubtitle) => /[?&]referer=/i.test(s.url || "");
+  return (
+    english.find((s) => s.default && hasReferer(s)) ||
+    english.find((s) => hasReferer(s)) ||
+    english.find((s) => s.default) ||
+    english[0] ||
+    null
+  );
+}
+
+function buildEmbedSrc(props: PlayerProps, audio: string, server?: string, startAt?: number, autoSkip = true): string {
   const { kind, ids, episode = 1, season = 1 } = props;
   if (kind === "movie") return embedMovieUrl({ tmdbId: ids.tmdbId || ids.id || "", audio, server, startAt });
   if (kind === "tv") return embedTVUrl({ tmdbId: ids.tmdbId || ids.id || "", season, episode, audio, server, startAt });
   const idSource = ids.idSource || (ids.anilistId ? "ani" : "mal");
   const id = ids.anilistId || ids.malId || ids.id || "";
-  return embedAnimeUrl({ idSource, id, episode, audio, server, startAt, autoskipIntro: true, autoskipOutro: true });
+  return embedAnimeUrl({ idSource, id, episode, audio, server, startAt, autoskipIntro: autoSkip, autoskipOutro: autoSkip });
 }
 
 export function Player(props: PlayerProps) {
-  const { kind, ids, title, episode = 1, season = 1, backdrop, poster, audioDefault = "english", progressKey, onProgress, nextHref, saveHref } = props;
+  const { kind, ids, title, episode = 1, season = 1, backdrop, poster, audioDefault, progressKey, onProgress, nextHref, saveHref } = props;
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -53,7 +94,13 @@ export function Player(props: PlayerProps) {
   const lastSave = useRef(0);
 
   const [mode, setMode] = useState<"hls" | "iframe">("hls");
-  const [audio, setAudio] = useState<string>(audioDefault === "jp" || audioDefault === "japanese" ? "japanese" : audioDefault === "en" ? "english" : audioDefault);
+  // default voice: Japanese (SUB) for anime; English for movies/series. Overridable via audioDefault.
+  const [audio, setAudio] = useState<string>(() => {
+    const def = audioDefault ?? (kind === "anime" ? "japanese" : "english");
+    if (def === "jp" || def === "japanese") return "japanese";
+    if (def === "en" || def === "english") return "english";
+    return def;
+  });
   const [server, setServer] = useState<string | undefined>(undefined);
   const [play, setPlay] = useState<AniflowPlay | null>(null);
   const [loading, setLoading] = useState(true);
@@ -73,7 +120,11 @@ export function Player(props: PlayerProps) {
   });
 
   // ---- fetch stream ----
+  const streamRequest = useRef<AbortController | null>(null);
   const load = useCallback(async () => {
+    streamRequest.current?.abort();
+    const controller = new AbortController();
+    streamRequest.current = controller;
     setLoading(true); setError(null);
     try {
       const q = new URLSearchParams({ kind });
@@ -85,27 +136,57 @@ export function Player(props: PlayerProps) {
       const a = kind === "anime" ? (audio === "japanese" ? "jp" : "en") : audio;
       q.set("audio", a);
       if (server) q.set("server", server);
-      const res = await fetch(`/api/stream?${q.toString()}`);
-      const data = (await res.json()) as AniflowPlay;
-      if (!res.ok || !data.success) throw new Error("stream not found");
+      const res = await fetch(`/api/stream?${q.toString()}`, { signal: controller.signal });
+      const data = (await res.json()) as AniflowPlay & { error?: string };
+      if (!res.ok || !data.success) throw new Error(data.error || "No stream is available for this episode.");
+      if (!(data.m3u8 || data.streamUrl || data.videoUrl || data.url)) {
+        throw new Error("The provider returned no playable video. Try the Embed player.");
+      }
+      if (controller.signal.aborted) return;
       setPlay(data);
-      if (data.audio_fallback) setNotice("No English dub for this episode â€” playing Japanese with subtitles.");
+      if (data.audio_fallback) setNotice("No English dub for this episode - playing Japanese with subtitles.");
       else setNotice(null);
     } catch (e) {
+      if (controller.signal.aborted) return;
       setError(e instanceof Error ? e.message : "failed to load stream");
       setPlay(null);
-    } finally { setLoading(false); }
+    } finally { if (!controller.signal.aborted) setLoading(false); }
   }, [kind, ids.anilistId, ids.malId, ids.tmdbId, ids.id, episode, season, audio, server]);
 
-  useEffect(() => { if (mode === "hls") load(); }, [mode, load]);
+  useEffect(() => {
+    if (mode === "hls") load();
+    return () => streamRequest.current?.abort();
+  }, [mode, load]);
 
   const src = play?.m3u8 || play?.streamUrl || play?.videoUrl || play?.url || "";
-  const subtitles: AniflowSubtitle[] = play?.subtitles || [];
+  // gather subtitles from the top level AND every server; some servers only expose them per-source
+  const subtitles: AniflowSubtitle[] = useMemo(() => {
+    const all = [
+      ...(play?.subtitles || []),
+      ...(play?.sources || []).flatMap((s) => s.subtitles || []),
+      ...(play?.allServers || []).flatMap((s) => s.subtitles || []),
+    ];
+    const seen = new Set<string>();
+    return all.filter((s) => {
+      const k = subtitleKey(s);
+      if (!k || seen.has(k)) return false;
+      if (!isSupportedSubtitle(s)) return false; // drop thumbnails / sprites / non-track files
+      seen.add(k);
+      return true;
+    });
+  }, [play]);
   const audioTracks: AniflowAudioTrack[] = play?.audioTracks || [];
   const servers: AniflowSource[] = play?.sources || play?.allServers || [];
+  // quality tag (e.g. "1080p") from the active server / play payload
+  const quality = (server ? servers.find((s) => s.id === server)?.quality : undefined) || play?.quality || servers.find((s) => s.quality)?.quality || "";
 
   // ---- hls.js attach ----
+  const [qualityLevels, setQualityLevels] = useState<{ index: number; label: string }[]>([]);
+  const [selectedQuality, setSelectedQuality] = useState(-1);
+
   useEffect(() => {
+    setQualityLevels([]);
+    setSelectedQuality(-1);
     const video = videoRef.current;
     if (mode !== "hls" || !video || !src) return;
     if (hlsRef.current) { hlsRef.current.destroy(); hlsRef.current = null; }
@@ -113,14 +194,26 @@ export function Player(props: PlayerProps) {
     if (Hls.isSupported()) {
       const hls = new Hls({ enableWorker: true });
       hlsRef.current = hls;
+      const updateLevels = () => {
+        setQualityLevels(hls.levels.map((level, index) => ({
+          index,
+          label: `${level.height ? `${level.height}p` : "Video"}${level.bitrate ? ` · ${Math.round(level.bitrate / 1000)} kbps` : ""}`,
+        })));
+        setSelectedQuality(hls.autoLevelEnabled ? -1 : hls.manualLevel);
+      };
+      hls.on(Hls.Events.LEVELS_UPDATED, updateLevels);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        updateLevels();
+        video.play().catch(() => {});
+        applySpeed(video);
+      });
       hls.loadSource(src);
       hls.attachMedia(video);
-      hls.on(Hls.Events.MANIFEST_PARSED, () => { video.play().catch(() => {}); applySpeed(video); });
       hls.on(Hls.Events.ERROR, (_e, data) => {
         if (data.fatal) {
           if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
           else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
-          else setError("playback error â€” try another server");
+          else setError("playback error - try another server");
         }
       });
     } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
@@ -136,6 +229,18 @@ export function Player(props: PlayerProps) {
   useEffect(() => { if (videoRef.current) videoRef.current.playbackRate = speed; }, [speed]);
 
   // ---- subtitles ----
+  // default subtitle is always English; keep it on even when audio dub is Japanese
+  useEffect(() => {
+    setSubtitleTrack((cur) => {
+      if (cur === "off") return cur;
+      const keys = subtitles.map(subtitleKey);
+      if (cur && keys.includes(cur)) return cur;
+      const eng = pickEnglishSubtitle(subtitles);
+      if (eng) return subtitleKey(eng);
+      return subtitles.length ? subtitleKey(subtitles[0]) : "";
+    });
+  }, [subtitles, src]);
+
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
@@ -143,14 +248,15 @@ export function Player(props: PlayerProps) {
     Array.from(v.textTracks).forEach((t) => { if (t.label.startsWith("__aniflow")) t.mode = "hidden"; });
     // remove previous injected tracks
     Array.from(v.querySelectorAll("track")).forEach((t) => t.remove());
-    if (!subtitleTrack) return;
-    const sub = subtitles.find((s) => s.id === subtitleTrack);
+    if (!subtitleTrack || subtitleTrack === "off") return;
+    const sub = subtitles.find((s) => subtitleKey(s) === subtitleTrack);
     if (!sub) return;
     const track = document.createElement("track");
     track.kind = "subtitles";
     track.label = "__aniflow_" + (sub.label || sub.language || "sub");
     track.srclang = sub.language || "en";
-    track.src = sub.url;
+    // route through our same-origin proxy + SRT->VTT converter; avoids CORS/format issues
+    track.src = `/api/subtitle?url=${encodeURIComponent(sub.url)}`;
     track.default = true;
     v.appendChild(track);
     setTimeout(() => {
@@ -158,7 +264,6 @@ export function Player(props: PlayerProps) {
       if (t) t.mode = "showing";
     }, 100);
   }, [subtitleTrack, subtitles, src]);
-
   // ---- progress + skip ----
   const saveProgress = useCallback(() => {
     const v = videoRef.current; if (!v || !progressKey) return;
@@ -181,13 +286,15 @@ export function Player(props: PlayerProps) {
     saveProgress();
     const t = v.currentTime;
     const intro = play?.intro; const outro = play?.outro;
+    setShowIntroSkip(Boolean(intro && t >= intro.start && t < intro.end));
+    setShowOutroSkip(Boolean(outro && t >= outro.start && t < outro.end));
     if (intro) {
-      const inIntro = t >= intro.start && t < intro.end - 1;
+      const inIntro = t >= intro.start && t < intro.end;
       setShowIntroSkip(inIntro);
       if (autoSkip && inIntro) v.currentTime = intro.end;
     }
     if (outro) {
-      const inOutro = t >= outro.start && t < outro.end - 1;
+      const inOutro = t >= outro.start && t < outro.end;
       setShowOutroSkip(inOutro);
       if (autoSkip && inOutro) v.currentTime = outro.end;
     }
@@ -212,7 +319,7 @@ export function Player(props: PlayerProps) {
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
-  const iframeSrc = mode === "iframe" ? buildEmbedSrc(props, audio, server, startAt) : "";
+  const iframeSrc = mode === "iframe" ? buildEmbedSrc(props, audio, server, startAt, autoSkip) : "";
 
   function sendCommand(name: string, data?: Record<string, unknown>) {
     iframeRef.current?.contentWindow?.postMessage(playerCommand(name as never, data), "*");
@@ -238,7 +345,7 @@ export function Player(props: PlayerProps) {
             />
             {(loading || error) && (
               <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black/60 text-sm">
-                {loading ? <span className="animate-pulse">Loading streamâ€¦</span> : <span className="pointer-events-auto rounded bg-panel px-3 py-2 text-bad">{error}</span>}
+                {loading ? <span className="animate-pulse">Loading stream...</span> : <span className="pointer-events-auto rounded bg-panel px-3 py-2 text-bad">{error}</span>}
               </div>
             )}
             {notice && <div className="absolute left-2 top-2 rounded bg-panel/90 px-2 py-1 text-xs text-warn">{notice}</div>}
@@ -301,15 +408,36 @@ export function Player(props: PlayerProps) {
         {/* subtitles */}
         {mode === "hls" && subtitles.length > 0 && (
           <select aria-label="Subtitles" className="rounded-sm border border-line bg-panel-2 px-2 py-1.5" value={subtitleTrack} onChange={(e) => setSubtitleTrack(e.target.value)}>
-            <option value="">Subtitles off</option>
-            {subtitles.map((s) => <option key={s.id} value={s.id}>{s.label || s.language}</option>)}
+            <option value="off">Subtitles off</option>
+            {subtitles.map((s) => <option key={subtitleKey(s)} value={subtitleKey(s)}>{s.label || s.language}</option>)}
+          </select>
+        )}
+
+        {/* quality tag */}
+        {mode === "hls" && (
+          <select
+            aria-label="Video quality"
+            className="rounded-sm border border-line bg-panel-2 px-2 py-1.5 text-sm"
+            value={selectedQuality}
+            disabled={qualityLevels.length === 0}
+            title={qualityLevels.length ? "Choose video quality" : "Quality options appear when the stream provides them"}
+            onChange={(e) => {
+              const level = Number(e.target.value);
+              const hls = hlsRef.current;
+              if (!hls || (level !== -1 && !hls.levels[level])) return;
+              hls.nextLevel = level;
+              setSelectedQuality(level);
+            }}
+          >
+            <option value={-1}>{qualityLevels.length ? "Auto quality" : loading ? "Loading quality..." : `Auto quality${quality ? ` (${quality})` : ""}`}</option>
+            {qualityLevels.map((level) => <option key={level.index} value={level.index}>{level.label}</option>)}
           </select>
         )}
 
         {/* speed */}
         {mode === "hls" && (
           <select aria-label="Speed" className="rounded-sm border border-line bg-panel-2 px-2 py-1.5" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
-            {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((s) => <option key={s} value={s}>{s}Ã—</option>)}
+            {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((s) => <option key={s} value={s}>{s}x</option>)}
           </select>
         )}
 
@@ -326,11 +454,18 @@ export function Player(props: PlayerProps) {
         {/* iframe controls */}
         {mode === "iframe" && (
           <div className="flex gap-1">
-            <button className="rounded-sm border border-line bg-panel-2 px-2 py-1.5" onClick={() => sendCommand("play")}>â–¶</button>
-            <button className="rounded-sm border border-line bg-panel-2 px-2 py-1.5" onClick={() => sendCommand("pause")}>â¸</button>
+            <button className="rounded-sm border border-line bg-panel-2 px-2 py-1.5" onClick={() => sendCommand("play")}>Play</button>
+            <button className="rounded-sm border border-line bg-panel-2 px-2 py-1.5" onClick={() => sendCommand("pause")}>Pause</button>
           </div>
         )}
       </div>
+
+      {kind === "anime" && mode === "hls" && !loading && play && !play.intro && !play.outro && (
+        <section aria-label="Skip timing information" className="mt-3 rounded border border-line bg-panel p-3 text-sm">
+          <h3 className="mb-1 font-semibold text-ink">Intro &amp; outro skipping</h3>
+          <p className="text-mute">Skip timings unavailable for this server. Try another server to use manual or automatic skipping.</p>
+        </section>
+      )}
 
       {error && mode === "hls" && (
         <div className="mt-2 rounded border border-bad/40 bg-bad/10 p-3 text-sm">

@@ -11,7 +11,7 @@ export default async function WatchAnimePage({ params, searchParams }: { params:
   const m: MediaDetails | null = await getAnimeById(idFromSlug(params.slug));
   if (!m) notFound();
 
-  const total = m.episodes ?? 0;
+  const total = m.episodesList?.[m.episodesList.length - 1]?.number ?? 0;
   const episode = Math.max(1, Math.min(Number(searchParams.episode || 1) || 1, total || 9999));
   const title = displayTitle(m);
   const episodes = m.episodesList?.length ? m.episodesList.map((e) => e.number) : Array.from({ length: total }, (_, i) => i + 1);
@@ -33,7 +33,7 @@ export default async function WatchAnimePage({ params, searchParams }: { params:
             episode={episode}
             poster={m.poster}
             backdrop={m.banner}
-            audioDefault="english"
+            audioDefault="japanese"
             progressKey={`anime:${m.id}:${episode}`}
             nextHref={next ? `${mediaHref(m)}/watch?episode=${next}` : undefined}
             saveHref={`${mediaHref(m)}/watch?episode=${episode}`}
@@ -59,6 +59,13 @@ export default async function WatchAnimePage({ params, searchParams }: { params:
         {episode > 1 && <Link href={`${mediaHref(m)}/watch?episode=${episode - 1}`} className="btn-soft">← Prev</Link>}
         {next && <Link href={`${mediaHref(m)}/watch?episode=${next}`} className="btn-soft">Next →</Link>}
         <Link href={mediaHref(m)} className="btn-soft">Details</Link>
+      </div>
+      <div className="mt-5 rounded border border-line bg-panel p-4 text-sm text-soft">
+        {m.nextAiring ? (
+          <p>Episode {m.nextAiring.episode} releases on <time dateTime={new Date(m.nextAiring.airingAt * 1000).toISOString()}>{new Date(m.nextAiring.airingAt * 1000).toLocaleString("en-US", { timeZone: "UTC", dateStyle: "long", timeStyle: "short" })} UTC</time>.</p>
+        ) : (
+          <p>{m.status === "FINISHED" ? "This season is complete." : "The next episode release date has not been announced."}</p>
+        )}
       </div>
     </div>
   );

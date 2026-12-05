@@ -50,7 +50,8 @@ h1, h2, h3, .font-display { font-family: "Bebas Neue", "Nunito", sans-serif; let
   .ep-status { position: relative; display: inline-flex; align-items: center; gap: 3px; padding: 0 4px; height: 1.29rem; line-height: 1.29rem; margin-right: 4px; border-radius: 1.5px; font-size: 11px; font-weight: 600; color: rgb(255 255 255 / 0.85); vertical-align: middle; }
   .ep-status::before { content: ""; position: absolute; left: -2.5px; top: 0; width: calc(100% + 5px); height: 1.29rem; border-radius: 1.5px; transform: skewX(345deg); z-index: 0; }
   .ep-status > *, .ep-status { z-index: 1; }
-  .ep-status::before { z-index: 0; }
+  .ep-status { isolation: isolate; }
+  .ep-status::before { z-index: -1; }
   .ep-status.sub::before { background: var(--sub); }
   .ep-status.dub::before { background: var(--dub); }
   .ep-status.total::before { background: var(--panel-3); }

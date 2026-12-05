@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SITE_NAME } from "@/lib/config";
+import { displayTitle, kindLabel, mediaHref, type Media } from "@/lib/models/media";
 
 const GENRES = [
   "Action",
@@ -32,6 +33,37 @@ export function Header() {
   const browseRef = useRef<HTMLDetailsElement>(null);
   const mobileRef = useRef<HTMLElement>(null);
   const router = useRouter();
+  const [suggestions, setSuggestions] = useState<Media[]>([]);
+  const [focused, setFocused] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [searching, setSearching] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const showSuggestions = focused && q.trim().length >= 2;
+
+  useEffect(() => {
+    setSuggestions([]);
+    setActive(-1);
+    setSearchFailed(false);
+    if (!focused || q.trim().length < 2) {
+      setSearching(false);
+      return;
+    }
+    const controller = new AbortController();
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/catalog/search?q=${encodeURIComponent(q.trim())}`, { signal: controller.signal });
+        if (!res.ok) throw new Error("Search failed");
+        const data = await res.json() as { results: Media[] };
+        if (!controller.signal.aborted) setSuggestions(data.results.slice(0, 8));
+      } catch {
+        if (!controller.signal.aborted) setSearchFailed(true);
+      } finally {
+        if (!controller.signal.aborted) setSearching(false);
+      }
+    }, 300);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [q, focused]);
 
   useEffect(() => {
     function handlePointerDown(event: PointerEvent) {
@@ -68,6 +100,7 @@ export function Header() {
 
   function onSearch(e: React.FormEvent) {
     e.preventDefault();
+    setFocused(false);
     if (q.trim()) router.push(`/search?q=${encodeURIComponent(q.trim())}`);
   }
 
@@ -101,7 +134,15 @@ export function Header() {
           >
             Home
           </Link>
-          <details ref={browseRef} className="group relative" open={browseOpen}>
+          <details ref={browseRef} className="group relative" open={browseOpen}
+            onMouseEnter={() => setBrowseOpen(true)}
+            onMouseLeave={(e) => {
+              if (!e.currentTarget.contains(document.activeElement)) setBrowseOpen(false);
+            }}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget) && !e.currentTarget.matches(":hover")) setBrowseOpen(false);
+            }}
+          >
             <summary
               className="cursor-pointer list-none rounded-sm px-3 py-2 text-sm text-soft hover:bg-panel-2 hover:text-ink"
               onClick={(event) => {
@@ -112,7 +153,7 @@ export function Header() {
               Browse ▾
             </summary>
             <div
-              className="absolute left-0 top-full z-50 mt-1 w-[560px] rounded bg-panel p-4 shadow-xl ring-1 ring-line"
+              className="absolute left-0 top-full z-50 w-[560px] rounded bg-panel p-4 shadow-xl ring-1 ring-line"
               onClick={(event) => {
                 if ((event.target as Element).closest("a")) setBrowseOpen(false);
               }}
@@ -228,7 +269,8 @@ export function Header() {
         <form
           onSubmit={onSearch}
           role="search"
-          className="ml-auto flex max-w-md flex-1 items-center gap-2 rounded-sm border border-line bg-panel px-3 py-1.5"
+          className="relative ml-auto flex max-w-md flex-1 items-center gap-2 rounded-sm border border-line bg-panel px-3 py-1.5"
+          onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false); }}
         >
           <span aria-hidden className="text-mute">
             🔍
@@ -238,6 +280,25 @@ export function Header() {
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search anime, movies, series…"
             aria-label="Search"
+            autoComplete="off"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={showSuggestions}
+            aria-controls="search-suggestions"
+            aria-activedescendant={active >= 0 ? `search-suggestion-${active}` : undefined}
+            onFocus={() => setFocused(true)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") { setFocused(false); setActive(-1); }
+              if (showSuggestions && suggestions.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+                e.preventDefault();
+                setActive((i) => e.key === "ArrowDown" ? (i + 1) % suggestions.length : (i <= 0 ? suggestions.length - 1 : i - 1));
+              }
+              if (e.key === "Enter" && showSuggestions && active >= 0 && suggestions[active]) {
+                e.preventDefault();
+                setFocused(false);
+                router.push(mediaHref(suggestions[active]));
+              }
+            }}
             className="w-full bg-transparent text-sm outline-none placeholder:text-mute"
           />
           <button
@@ -246,6 +307,22 @@ export function Header() {
           >
             Go
           </button>
+          {showSuggestions && (
+            <div className="absolute inset-x-0 top-full z-50 mt-2 max-h-96 overflow-auto rounded border border-line bg-panel shadow-xl">
+              <ul id="search-suggestions" role="listbox" aria-label="Search suggestions">
+                {suggestions.map((m, i) => (
+                  <li key={`${m.source}-${m.kind}-${m.id}`} id={`search-suggestion-${i}`} role="option" aria-selected={i === active}>
+                    <Link href={mediaHref(m)} onClick={() => setFocused(false)} className={`block px-3 py-2 hover:bg-panel-2 ${i === active ? "bg-panel-2" : ""}`}>
+                      <span className="block text-sm font-semibold">{displayTitle(m)}</span>
+                      <span className="text-xs text-mute">{kindLabel(m.kind, m.format)}{m.year ? ` · ${m.year}` : ""}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {!suggestions.length && <p role="status" className="px-3 py-3 text-sm text-mute">{searching ? "Searching..." : searchFailed ? "Suggestions unavailable. Press Enter to search." : "No matches found."}</p>}
+              <Link href={`/search?q=${encodeURIComponent(q.trim())}`} onClick={() => setFocused(false)} className="block border-t border-line px-3 py-2 text-sm text-accent">View all results</Link>
+            </div>
+          )}
         </form>
 
         <Link

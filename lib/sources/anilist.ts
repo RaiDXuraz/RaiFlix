@@ -175,9 +175,14 @@ export async function getAnimeById(id: string): Promise<MediaDetails | null> {
   if (!m) return null;
   const base = mapAnime(m);
   const episodesList: Episode[] = [];
-  const total = m.episodes ?? 0;
+  // One Piece etc. have no fixed total (`episodes` null); fall back to nextAiring / streamingEpisodes count
+  const streaming = m.streamingEpisodes || [];
+  const total = m.status === "NOT_YET_RELEASED" ? 0
+    : m.nextAiringEpisode ? Math.max(0, m.nextAiringEpisode.episode - 1)
+    : m.status === "FINISHED" ? (m.episodes ?? streaming.length)
+    : streaming.length;
   for (let i = 1; i <= total; i++) {
-    const stream = (m.streamingEpisodes || []).find((e: { title?: string }, idx: number) => idx === i - 1); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const stream = streaming.find((e: { title?: string }, idx: number) => idx === i - 1); // eslint-disable-line @typescript-eslint/no-explicit-any
     episodesList.push({ number: i, title: stream?.title || null, thumbnail: (stream as { thumbnail?: string } | undefined)?.thumbnail || null });
   }
   return {
