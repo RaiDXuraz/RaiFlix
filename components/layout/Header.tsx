@@ -105,7 +105,7 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-bg/90 backdrop-blur">
-      <div className="wrap flex h-16 items-center gap-3">
+      <div className="wrap flex flex-wrap items-center gap-3 py-3 md:h-16 md:flex-nowrap md:py-0">
         <button
           aria-label="Open menu"
           className="rounded-sm p-2 hover:bg-panel-2 md:hidden"
@@ -263,7 +263,7 @@ export function Header() {
         <form
           onSubmit={onSearch}
           role="search"
-          className="relative ml-auto flex min-w-0 max-w-md flex-1 items-center gap-2 rounded-sm border border-line bg-panel px-3 py-1.5"
+          className="relative order-last flex w-full min-w-0 items-center gap-2 rounded-sm border border-line bg-panel px-3 py-1.5 md:order-none md:ml-auto md:w-auto md:max-w-md md:flex-1"
           onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false); }}
         >
           <span aria-hidden className="text-mute">
