@@ -35,7 +35,6 @@ export default async function HomePage() {
 
         <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
           <div className="min-w-0">
-            <SectionRow title="Latest episode" items={newEps} href="/updates" />
             <SectionRow title="Trending" items={trending} href="/trending" />
             <SectionRow title="Top airing" items={topAiring} href="/top-airing" />
             {hasTmdb && <SectionRow title="Trending movies" items={movies || []} href="/movies" />}

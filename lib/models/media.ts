@@ -31,6 +31,7 @@ export interface Media {
   episodes?: number | null;
   durationMin?: number | null;
   genres: string[];
+  isAdult?: boolean;
   score?: number | null; // normalized 0-10
   popularity?: number | null;
   subCount?: number | null;

@@ -263,7 +263,7 @@ export function Header() {
         <form
           onSubmit={onSearch}
           role="search"
-          className="relative ml-auto flex max-w-md flex-1 items-center gap-2 rounded-sm border border-line bg-panel px-3 py-1.5"
+          className="relative ml-auto flex min-w-0 max-w-md flex-1 items-center gap-2 rounded-sm border border-line bg-panel px-3 py-1.5"
           onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false); }}
         >
           <span aria-hidden className="text-mute">
@@ -293,7 +293,7 @@ export function Header() {
                 router.push(mediaHref(suggestions[active]));
               }
             }}
-            className="w-full bg-transparent text-sm outline-none placeholder:text-mute"
+            className="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-mute"
           />
           <button
             type="submit"

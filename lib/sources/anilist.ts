@@ -14,6 +14,7 @@ const MEDIA_FIELDS = `
   episodes
   duration
   genres
+  isAdult
   averageScore
   popularity
   description(asHtml: false)
@@ -69,12 +70,17 @@ function mapAnime(m: any): Media {
     episodes: m.episodes ?? null,
     durationMin: m.duration ?? null,
     genres: Array.isArray(m.genres) ? m.genres : [],
+    isAdult: Boolean(m.isAdult),
     score: typeof m.averageScore === "number" ? m.averageScore / 10 : null,
     popularity: typeof m.popularity === "number" ? m.popularity : null,
     subCount: m.episodes ?? null,
     nextAiring: m.nextAiringEpisode ? { episode: m.nextAiringEpisode.episode, airingAt: m.nextAiringEpisode.airingAt } : null,
     studios: (m.studios?.nodes || []).map((s: any) => s.name).filter(Boolean),
   };
+}
+
+function isAdultAnime(m: Media): boolean {
+  return Boolean(m.isAdult) || m.genres.some((g) => g.toLowerCase() === "hentai");
 }
 
 function stripHtml(s?: string | null): string | null {
@@ -93,7 +99,9 @@ async function pageMedia(args: string, variables: Record<string, unknown>, reval
     variables,
     revalidate,
   );
-  return (data?.Page?.media || []).map(mapAnime).filter((m) => m.status !== "NOT_YET_RELEASED");
+  return (data?.Page?.media || [])
+    .map(mapAnime)
+    .filter((m) => !isAdultAnime(m) && m.status !== "NOT_YET_RELEASED");
 }
 
 export const getTrendingAnime = (perPage = 12, page = 1) =>
@@ -131,7 +139,9 @@ export async function getAnimeByGenre(genre: string, perPage = 24, page = 1): Pr
     `query ($page: Int, $perPage: Int, $genre: String) { Page(page: $page, perPage: $perPage) { media(type: ANIME, genre: $genre, sort: POPULARITY_DESC) { ${MEDIA_FIELDS} } } }`,
     { genre, perPage, page },
   );
-  return (data?.Page?.media || []).map(mapAnime).filter((m) => m.status !== "NOT_YET_RELEASED");
+  return (data?.Page?.media || [])
+    .map(mapAnime)
+    .filter((m) => !isAdultAnime(m) && m.status !== "NOT_YET_RELEASED");
 }
 
 export async function searchAnime(query: string, perPage = 24, page = 1): Promise<Media[]> {
@@ -140,7 +150,9 @@ export async function searchAnime(query: string, perPage = 24, page = 1): Promis
     { search: query, perPage, page },
     60,
   );
-  return (data?.Page?.media || []).map(mapAnime).filter((m) => m.status !== "NOT_YET_RELEASED");
+  return (data?.Page?.media || [])
+    .map(mapAnime)
+    .filter((m) => !isAdultAnime(m) && m.status !== "NOT_YET_RELEASED");
 }
 
 export async function getAnimeGenres(): Promise<string[]> {
@@ -158,7 +170,9 @@ export async function getAiringSchedule(fromUnix: number, toUnix: number, perPag
     { from: fromUnix, to: toUnix, perPage },
     120,
   );
-  return (data?.Page?.airingSchedules || []).map((s) => ({ media: mapAnime(s.media), episode: s.episode, airingAt: s.airingAt }));
+  return (data?.Page?.airingSchedules || [])
+    .map((s) => ({ media: mapAnime(s.media), episode: s.episode, airingAt: s.airingAt }))
+    .filter((s) => !isAdultAnime(s.media));
 }
 
 // ---------- single title ----------
@@ -189,7 +203,7 @@ export async function getAnimeById(id: string): Promise<MediaDetails | null> {
     ...base,
     synonyms: m.synonyms || [],
     sourceMaterial: m.source || null,
-    relations: (m.relations?.edges || []).map((e: { node: unknown }) => mapAnime(e.node)).filter((x: Media) => x.id !== base.id),
+    relations: (m.relations?.edges || []).map((e: { node: unknown }) => mapAnime(e.node)).filter((x: Media) => x.id !== base.id && !isAdultAnime(x)),
     episodesList,
   };
 }

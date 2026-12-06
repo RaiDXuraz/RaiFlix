@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { displayTitle, kindLabel, mediaHref, watchHref, type Media } from "@/lib/models/media";
+import { displayTitle, kindLabel, watchHref, type Media } from "@/lib/models/media";
 
 // Anikoto ".hotest" style spotlight carousel
 export function HeroSpotlight({ items }: { items: Media[] }) {
@@ -7,21 +7,21 @@ export function HeroSpotlight({ items }: { items: Media[] }) {
   if (!slides.length) return null;
   return (
     <section className="wrap mt-4" aria-label="Spotlight">
-      <div className="relative overflow-hidden rounded-lg ring-1 ring-line">
+      <div className="relative overflow-hidden rounded-lg bg-panel ring-1 ring-line">
         <div className="flex snap-x snap-mandatory overflow-x-auto">
           {slides.map((m, i) => (
             <article key={`${m.source}-${m.id}`} className="relative min-w-full snap-start" aria-label={`${i + 1} of ${slides.length}`}>
               <div className="absolute inset-0" aria-hidden>
                 {(m.banner || m.poster) && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={m.banner || m.poster || ""} alt="" className="h-full w-full object-cover opacity-40" />
+                  <img src={m.banner || m.poster || ""} alt="" className="h-full w-full object-cover object-center" />
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/70 to-transparent" />
-                <div className="absolute inset-0 bg-gradient-to-r from-bg/90 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-r from-bg via-bg/45 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-bg/80 via-transparent to-transparent" />
               </div>
               <div className="relative z-10 flex min-h-[420px] max-w-2xl flex-col justify-end p-6 sm:p-10">
                 <p className="ak-sub mb-2 font-semibold text-accent" style={{ fontSize: "1.2rem" }}>#{i + 1} Spotlight</p>
-                <h1 className="ak-title font-display leading-tight text-white" style={{ fontSize: "3.6rem", fontWeight: 700, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{displayTitle(m)}</h1>
+                <h1 className="ak-title font-display text-[2.1rem] font-bold leading-tight text-white sm:text-[3rem] lg:text-[3.6rem]" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{displayTitle(m)}</h1>
                 <div className="ak-detail mt-3 flex flex-wrap items-center text-soft" style={{ gap: "6px 14px", fontSize: "1.1rem" }}>
                   <span className="it inline-flex items-center gap-1.5"><i className="fas fa-play-circle opacity-60" aria-hidden />{kindLabel(m.kind, m.format)}</span>
                   {(m.year || m.season) && <span className="it inline-flex items-center gap-1.5"><i className="fas fa-calendar opacity-60" aria-hidden />{m.year ?? m.season}</span>}
