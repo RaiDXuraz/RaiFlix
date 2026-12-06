@@ -178,24 +178,66 @@ function getPlay(url: string): Promise<AniflowPlay | null> {
   return request;
 }
 
-async function fetchPlay(url: string): Promise<AniflowPlay | null> {
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 45000);
-    try {
-      const res = await fetch(url, { cache: "no-store", signal: controller.signal });
-      if (!res.ok) throw new Error(`Streaming provider returned HTTP ${res.status}. Please retry later.`);
-      const json = (await res.json()) as AniflowPlay;
-      return json?.success ? normalizePlay(json) : null;
-    } finally {
-      clearTimeout(timer);
-    }
-  } catch (error) {
-    if (error instanceof Error && error.name === "AbortError") {
-      throw new Error("Streaming provider timed out. Please retry or use the Embed player.");
-    }
-    throw error;
+const PLAY_ATTEMPTS = 2;
+const PLAY_TIMEOUT_MS = 30000;
+const RETRYABLE_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
+
+class ProviderError extends Error {
+  readonly retryable: boolean;
+  constructor(message: string, retryable: boolean) {
+    super(message);
+    this.name = "ProviderError";
+    this.retryable = retryable;
   }
+}
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function isAbortError(error: unknown): boolean {
+  return typeof error === "object" && error !== null && (error as { name?: string }).name === "AbortError";
+}
+
+function isRetryableNetworkError(error: unknown): boolean {
+  if (isAbortError(error)) return true;
+  if (typeof error !== "object" || error === null) return false;
+  const message = (error as { message?: string }).message || "";
+  return /fetch failed|network|econnreset|enotfound|eai_again|socket|timed out|timeout/i.test(message);
+}
+
+async function fetchPlayOnce(url: string): Promise<AniflowPlay | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PLAY_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { cache: "no-store", signal: controller.signal });
+    if (!res.ok) {
+      throw new ProviderError(
+        `Streaming provider returned HTTP ${res.status}. Please retry later.`,
+        RETRYABLE_STATUS.has(res.status),
+      );
+    }
+    const json = (await res.json()) as AniflowPlay;
+    return json?.success ? normalizePlay(json) : null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchPlay(url: string): Promise<AniflowPlay | null> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= PLAY_ATTEMPTS; attempt++) {
+    try {
+      return await fetchPlayOnce(url);
+    } catch (error) {
+      lastError = error;
+      const retryable = error instanceof ProviderError ? error.retryable : isRetryableNetworkError(error);
+      if (!retryable || attempt >= PLAY_ATTEMPTS) break;
+      await delay(1000);
+    }
+  }
+  if (isAbortError(lastError)) {
+    throw new ProviderError("Streaming provider timed out. Please retry or use the Embed player.", false);
+  }
+  throw lastError;
 }
 
 // normalize a subtitle entry: pick a URL from either field, make it absolute, give it an id

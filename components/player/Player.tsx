@@ -236,12 +236,24 @@ export function Player(props: PlayerProps) {
       });
       hls.loadSource(src);
       hls.attachMedia(video);
+      let networkRetries = 0;
+      let mediaRetries = 0;
       hls.on(Hls.Events.ERROR, (_e, data) => {
-        if (data.fatal) {
-          if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
-          else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
-          else setError("playback error - try another server");
+        if (!data.fatal) return;
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 2) {
+          networkRetries++;
+          setNotice("Reconnecting to the stream…");
+          hls.startLoad();
+          return;
         }
+        if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRetries < 2) {
+          mediaRetries++;
+          hls.recoverMediaError();
+          return;
+        }
+        setError("The stream stopped responding. Try another server, or switch to Embed mode.");
+        hls.destroy();
+        hlsRef.current = null;
       });
     } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
       video.src = src;
@@ -496,6 +508,7 @@ export function Player(props: PlayerProps) {
       {error && mode === "hls" && (
         <div className="mt-2 rounded border border-bad/40 bg-bad/10 p-3 text-sm">
           <p className="text-bad">Couldn&apos;t load this stream. Try another server, or switch to <b>Embed</b> mode.</p>
+          {error !== "failed to load stream" && <p className="mt-1 text-mute">{error}</p>}
           <div className="mt-2 flex flex-wrap gap-2">
             <button className="btn-soft" onClick={() => load()}>Retry</button>
             <button className="btn-soft" onClick={() => setMode("iframe")}>Use embed player</button>
