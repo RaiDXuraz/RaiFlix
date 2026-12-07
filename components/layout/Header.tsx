@@ -278,9 +278,10 @@ export function Header() {
           className={`${searchOpen ? "flex" : "hidden"} relative order-last w-full min-w-0 items-center gap-2 rounded-sm border border-line bg-panel px-3 py-1.5 md:order-none md:ml-auto md:flex md:w-auto md:max-w-md md:flex-1`}
           onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false); }}
         >
-          <span aria-hidden className="text-mute">
-            🔍
-          </span>
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 shrink-0 text-mute" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+          </svg>
           <input
             ref={searchInputRef}
             value={q}
@@ -344,10 +345,20 @@ export function Header() {
           aria-label={searchOpen ? "Close search" : "Open search"}
           aria-expanded={searchOpen}
           aria-controls="header-search"
-          className="rounded-sm p-2 hover:bg-panel-2 md:hidden"
+          className="ml-auto flex items-center gap-1.5 rounded-sm border border-line bg-panel px-2.5 py-1.5 text-sm text-soft hover:border-accent/60 hover:text-ink md:hidden"
           onClick={() => setSearchOpen((v) => !v)}
         >
-          {searchOpen ? "✕" : "🔍"}
+          {searchOpen ? (
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+            </svg>
+          )}
+          {searchOpen ? "Close" : "Search"}
         </button>
         <Link
           href="/my-board"
