@@ -28,9 +28,11 @@ const GENRES = [
 export function Header() {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [browseOpen, setBrowseOpen] = useState(false);
   const browseRef = useRef<HTMLDetailsElement>(null);
   const mobileRef = useRef<HTMLElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const [suggestions, setSuggestions] = useState<Media[]>([]);
   const [focused, setFocused] = useState(false);
@@ -86,6 +88,8 @@ export function Header() {
       if (event.key === "Escape") {
         setBrowseOpen(false);
         setOpen(false);
+        setSearchOpen(false);
+        setFocused(false);
       }
     }
 
@@ -97,9 +101,16 @@ export function Header() {
     };
   }, [browseOpen, open]);
 
+  useEffect(() => {
+    if (!searchOpen) return;
+    const timer = setTimeout(() => searchInputRef.current?.focus(), 50);
+    return () => clearTimeout(timer);
+  }, [searchOpen]);
+
   function onSearch(e: React.FormEvent) {
     e.preventDefault();
     setFocused(false);
+    setSearchOpen(false);
     if (q.trim()) router.push(`/search?q=${encodeURIComponent(q.trim())}`);
   }
 
@@ -261,15 +272,17 @@ export function Header() {
         </nav>
 
         <form
+          id="header-search"
           onSubmit={onSearch}
           role="search"
-          className="relative order-last flex w-full min-w-0 items-center gap-2 rounded-sm border border-line bg-panel px-3 py-1.5 md:order-none md:ml-auto md:w-auto md:max-w-md md:flex-1"
+          className={`${searchOpen ? "flex" : "hidden"} relative order-last w-full min-w-0 items-center gap-2 rounded-sm border border-line bg-panel px-3 py-1.5 md:order-none md:ml-auto md:flex md:w-auto md:max-w-md md:flex-1`}
           onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false); }}
         >
           <span aria-hidden className="text-mute">
             🔍
           </span>
           <input
+            ref={searchInputRef}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search anime, movies, series…"
@@ -306,7 +319,7 @@ export function Header() {
               <ul id="search-suggestions" role="listbox" aria-label="Search suggestions">
                 {suggestions.map((m, i) => (
                   <li key={`${m.source}-${m.kind}-${m.id}`} id={`search-suggestion-${i}`} role="option" aria-selected={i === active}>
-                    <Link href={mediaHref(m)} onClick={() => setFocused(false)} className={`block px-3 py-2 hover:bg-panel-2 ${i === active ? "bg-panel-2" : ""}`}>
+                    <Link href={mediaHref(m)} onClick={() => { setFocused(false); setSearchOpen(false); }} className={`block px-3 py-2 hover:bg-panel-2 ${i === active ? "bg-panel-2" : ""}`}>
                       <span className="block text-sm font-semibold">{displayTitle(m)}</span>
                       <span className="text-xs text-mute">{kindLabel(m.kind, m.format)}{m.year ? ` · ${m.year}` : ""}</span>
                     </Link>
@@ -314,7 +327,7 @@ export function Header() {
                 ))}
               </ul>
               {!suggestions.length && <p role="status" className="px-3 py-3 text-sm text-mute">{searching ? "Searching..." : searchFailed ? "Suggestions unavailable. Press Enter to search." : "No matches found."}</p>}
-              <Link href={`/search?q=${encodeURIComponent(q.trim())}`} onClick={() => setFocused(false)} className="block border-t border-line px-3 py-2 text-sm text-accent">View all results</Link>
+              <Link href={`/search?q=${encodeURIComponent(q.trim())}`} onClick={() => { setFocused(false); setSearchOpen(false); }} className="block border-t border-line px-3 py-2 text-sm text-accent">View all results</Link>
             </div>
           )}
         </form>
@@ -326,6 +339,16 @@ export function Header() {
         >
           🎲
         </Link>
+        <button
+          type="button"
+          aria-label={searchOpen ? "Close search" : "Open search"}
+          aria-expanded={searchOpen}
+          aria-controls="header-search"
+          className="rounded-sm p-2 hover:bg-panel-2 md:hidden"
+          onClick={() => setSearchOpen((v) => !v)}
+        >
+          {searchOpen ? "✕" : "🔍"}
+        </button>
         <Link
           href="/my-board"
           title="My list"
