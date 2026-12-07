@@ -116,17 +116,17 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-bg/90 backdrop-blur">
-      <div className="wrap flex flex-wrap items-center gap-3 py-3 md:h-16 md:flex-nowrap md:py-0">
+      <div className={`wrap flex items-center gap-2 py-3 md:h-16 md:flex-nowrap md:gap-3 md:py-0 ${searchOpen ? "flex-wrap" : "flex-nowrap"}`}>
         <button
           aria-label="Open menu"
-          className="rounded-sm p-2 hover:bg-panel-2 md:hidden"
+          className="shrink-0 rounded-sm p-2 hover:bg-panel-2 md:hidden"
           onClick={() => setOpen((v) => !v)}
         >
           ☰
         </button>
-        <Link href="/" className="flex items-center" aria-label="RaiFlix home">
+        <Link href="/" className="flex shrink-0 items-center" aria-label="RaiFlix home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/raiflix-logo.png" alt="RaiFlix" className="h-8 w-auto sm:h-9" />
+          <img src="/raiflix-logo.png" alt="RaiFlix" className="h-7 w-auto sm:h-9" />
         </Link>
 
         <nav
@@ -336,7 +336,7 @@ export function Header() {
         <Link
           href="/random"
           title="Surprise me"
-          className="hidden rounded-sm p-2 hover:bg-panel-2 sm:inline-block"
+          className="hidden shrink-0 rounded-sm p-2 hover:bg-panel-2 sm:inline-block"
         >
           🎲
         </Link>
@@ -345,7 +345,7 @@ export function Header() {
           aria-label={searchOpen ? "Close search" : "Open search"}
           aria-expanded={searchOpen}
           aria-controls="header-search"
-          className="ml-auto flex items-center gap-1.5 rounded-sm border border-line bg-panel px-2.5 py-1.5 text-sm text-soft hover:border-accent/60 hover:text-ink md:hidden"
+          className="mx-auto flex shrink-0 items-center gap-1.5 rounded-sm border border-line bg-panel px-2.5 py-1.5 text-sm text-soft hover:border-accent/60 hover:text-ink md:hidden"
           onClick={() => setSearchOpen((v) => !v)}
         >
           {searchOpen ? (
@@ -363,7 +363,7 @@ export function Header() {
         <Link
           href="/my-board"
           title="My list"
-          className="rounded-sm p-2 hover:bg-panel-2"
+          className="shrink-0 rounded-sm p-2 hover:bg-panel-2"
         >
           ♥
         </Link>
