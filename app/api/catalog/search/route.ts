@@ -7,11 +7,12 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") || "").trim();
+  const section = req.nextUrl.searchParams.get("section") === "movies" ? "movies" : "anime";
   if (!q) return NextResponse.json({ results: [] });
-  const [anime, tmdb] = await Promise.all([
-    searchAnime(q, 24),
-    hasTmdb ? searchTmdb(q) : Promise.resolve([]),
-  ]);
-  // anime first, then movies/series
-  return NextResponse.json({ results: [...anime, ...tmdb] });
+
+  const results = section === "movies"
+    ? (hasTmdb ? await searchTmdb(q) : [])
+    : await searchAnime(q, 24);
+
+  return NextResponse.json({ results });
 }

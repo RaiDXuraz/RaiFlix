@@ -128,6 +128,24 @@ export async function getTVGenres(): Promise<{ id: number; name: string }[]> {
   return data?.genres || [];
 }
 
+// ---------- related ----------
+
+export async function getSimilarMovies(id: string, page = 1): Promise<Media[]> {
+  return listMovies(`/movie/${id}/similar`, { page });
+}
+
+export async function getRecommendedMovies(id: string, page = 1): Promise<Media[]> {
+  return listMovies(`/movie/${id}/recommendations`, { page });
+}
+
+export async function getSimilarTV(id: string, page = 1): Promise<Media[]> {
+  return listTV(`/tv/${id}/similar`, { page });
+}
+
+export async function getRecommendedTV(id: string, page = 1): Promise<Media[]> {
+  return listTV(`/tv/${id}/recommendations`, { page });
+}
+
 // ---------- search ----------
 
 export async function searchTmdb(query: string, page = 1): Promise<Media[]> {

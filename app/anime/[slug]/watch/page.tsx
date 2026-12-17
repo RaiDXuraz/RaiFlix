@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Player } from "@/components/player/Player";
+import { SectionRow } from "@/components/media/SectionRow";
 import { displayTitle, mediaHref, type MediaDetails } from "@/lib/models/media";
 import { getAnimeById } from "@/lib/sources/anilist";
 import { idFromSlug } from "@/lib/utils";
@@ -16,6 +17,7 @@ export default async function WatchAnimePage({ params, searchParams }: { params:
   const title = displayTitle(m);
   const episodes = m.episodesList?.length ? m.episodesList.map((e) => e.number) : Array.from({ length: total }, (_, i) => i + 1);
   const next = episodes.includes(episode + 1) ? episode + 1 : null;
+  const related = (m.relations ?? []).slice(0, 12);
 
   return (
     <div className="wrap py-6">
@@ -60,13 +62,30 @@ export default async function WatchAnimePage({ params, searchParams }: { params:
         {next && <Link href={`${mediaHref(m)}/watch?episode=${next}`} className="btn-soft">Next →</Link>}
         <Link href={mediaHref(m)} className="btn-soft">Details</Link>
       </div>
-      <div className="mt-5 rounded border border-line bg-panel p-4 text-sm text-soft">
-        {m.nextAiring ? (
-          <p>Episode {m.nextAiring.episode} releases on <time dateTime={new Date(m.nextAiring.airingAt * 1000).toISOString()}>{new Date(m.nextAiring.airingAt * 1000).toLocaleString("en-US", { timeZone: "UTC", dateStyle: "long", timeStyle: "short" })} UTC</time>.</p>
-        ) : (
-          <p>{m.status === "FINISHED" ? "This season is complete." : "The next episode release date has not been announced."}</p>
-        )}
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[220px_1fr]">
+        <div className="aspect-[2/3] overflow-hidden rounded poster-shimmer ring-1 ring-line">
+          {m.poster && <img src={m.poster} alt={title} className="h-full w-full object-cover" />}
+        </div>
+        <div>
+          <span className="chip">{m.format || "Anime"}</span>
+          <h2 className="mt-3 text-2xl font-extrabold">{title}</h2>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-soft">
+            {m.score != null && <span className="font-bold text-gold">★ {m.score.toFixed(1)}</span>}
+            {m.year && <span>{m.year}</span>}
+            {m.status && <span className="chip">{m.status.replace(/_/g, " ")}</span>}
+            {m.episodes != null && <span className="chip">{m.episodes} eps</span>}
+            {m.genres.slice(0, 4).map((g) => <Link key={g} href={`/genre/${g.toLowerCase().replace(/\s+/g, "-")}`} className="chip hover:border-accent">{g}</Link>)}
+          </div>
+          {m.description && <p className="mt-4 max-w-3xl text-sm leading-relaxed text-soft line-clamp-5">{m.description}</p>}
+          <div className="mt-4"><Link href={mediaHref(m)} className="btn-soft">Full details</Link></div>
+          {m.nextAiring && (
+            <p className="mt-3 text-sm text-accent">Next episode {m.nextAiring.episode} airs {new Date(m.nextAiring.airingAt * 1000).toLocaleString()}.</p>
+          )}
+        </div>
       </div>
+
+      {related.length > 0 && <SectionRow title="Related" items={related} />}
     </div>
   );
 }

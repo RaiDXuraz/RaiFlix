@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
+import { SectionTabs } from "@/components/layout/SectionTabs";
+import { SiteModeProvider } from "@/components/layout/SiteMode";
 import { SITE_NAME, SITE_URL } from "@/lib/config";
 
 export const metadata: Metadata = {
@@ -14,9 +16,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className="dark">
       <body className="min-h-screen bg-bg text-ink antialiased">
-        <Header />
-        <main id="main-content">{children}</main>
-        <Footer />
+        <SiteModeProvider>
+          <Header />
+          <SectionTabs />
+          <main id="main-content">{children}</main>
+          <Footer />
+        </SiteModeProvider>
       </body>
     </html>
   );

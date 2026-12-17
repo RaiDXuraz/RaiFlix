@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { displayTitle, kindLabel, mediaHref, type Media } from "@/lib/models/media";
+import { useSection } from "@/components/layout/SiteMode";
 
 const GENRES = [
   "Action",
@@ -25,6 +26,70 @@ const GENRES = [
   "Isekai",
 ];
 
+const navLink = "rounded-sm px-3 py-2 text-sm text-soft hover:bg-panel-2 hover:text-ink";
+const menuLink = "rounded px-2 py-1 hover:bg-panel-2";
+
+function AnimeBrowseMenu() {
+  return (
+    <div className="grid grid-cols-3 gap-4">
+      <div>
+        <h3 className="mb-2 text-xs font-bold uppercase text-mute">Anime</h3>
+        <div className="flex flex-col gap-1 text-sm">
+          <Link href="/anime" className={menuLink}>Anime series</Link>
+          <Link href="/anime-movies" className={menuLink}>Anime movies</Link>
+          <Link href="/top-airing" className={menuLink}>Top airing</Link>
+          <Link href="/updates" className={menuLink}>New episodes</Link>
+          <Link href="/most-popular" className={menuLink}>Most popular</Link>
+        </div>
+      </div>
+      <div>
+        <h3 className="mb-2 text-xs font-bold uppercase text-mute">Rankings</h3>
+        <div className="flex flex-col gap-1 text-sm">
+          <Link href="/trending" className={menuLink}>Trending</Link>
+          <Link href="/most-favorite" className={menuLink}>Most favorited</Link>
+          <Link href="/completed" className={menuLink}>Completed</Link>
+          <Link href="/top-upcoming" className={menuLink}>Top upcoming</Link>
+          <Link href="/az-list" className={menuLink}>A–Z list</Link>
+        </div>
+      </div>
+      <div>
+        <h3 className="mb-2 text-xs font-bold uppercase text-mute">Genres</h3>
+        <div className="flex max-h-48 flex-col gap-1 overflow-auto text-sm">
+          {GENRES.map((g) => (
+            <Link key={g} href={`/genre/${g.toLowerCase().replace(/\s+/g, "-")}`} className={menuLink}>
+              {g}
+            </Link>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MoviesBrowseMenu() {
+  return (
+    <div className="grid grid-cols-2 gap-4">
+      <div>
+        <h3 className="mb-2 text-xs font-bold uppercase text-mute">Movies</h3>
+        <div className="flex flex-col gap-1 text-sm">
+          <Link href="/movies/popular" className={menuLink}>Popular movies</Link>
+          <Link href="/movies/trending" className={menuLink}>Trending movies</Link>
+          <Link href="/movies/top-rated" className={menuLink}>Top rated movies</Link>
+          <Link href="/movies/now-playing" className={menuLink}>In theatres</Link>
+        </div>
+      </div>
+      <div>
+        <h3 className="mb-2 text-xs font-bold uppercase text-mute">TV shows</h3>
+        <div className="flex flex-col gap-1 text-sm">
+          <Link href="/series" className={menuLink}>Popular series</Link>
+          <Link href="/series/trending" className={menuLink}>Trending series</Link>
+          <Link href="/series/top-rated" className={menuLink}>Top rated series</Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Header() {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -34,6 +99,10 @@ export function Header() {
   const mobileRef = useRef<HTMLElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
+  const { section, setSection } = useSection();
+  const isMovies = section === "movies";
+  const homeHref = isMovies ? "/movies" : "/";
+  const searchBase = isMovies ? "/movies/search" : "/search";
   const [suggestions, setSuggestions] = useState<Media[]>([]);
   const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(-1);
@@ -53,7 +122,7 @@ export function Header() {
     setSearching(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/catalog/search?q=${encodeURIComponent(q.trim())}`, { signal: controller.signal });
+        const res = await fetch(`/api/catalog/search?section=${section}&q=${encodeURIComponent(q.trim())}`, { signal: controller.signal });
         if (!res.ok) throw new Error("Search failed");
         const data = await res.json() as { results: Media[] };
         if (!controller.signal.aborted) setSuggestions(data.results.slice(0, 8));
@@ -64,7 +133,7 @@ export function Header() {
       }
     }, 300);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [q, focused]);
+  }, [q, focused, section]);
 
   useEffect(() => {
     function handlePointerDown(event: PointerEvent) {
@@ -111,7 +180,7 @@ export function Header() {
     e.preventDefault();
     setFocused(false);
     setSearchOpen(false);
-    if (q.trim()) router.push(`/search?q=${encodeURIComponent(q.trim())}`);
+    if (q.trim()) router.push(`${searchBase}?q=${encodeURIComponent(q.trim())}`);
   }
 
   return (
@@ -124,7 +193,7 @@ export function Header() {
         >
           ☰
         </button>
-        <Link href="/" className="flex shrink-0 items-center" aria-label="RaiFlix home">
+        <Link href={homeHref} className="flex shrink-0 items-center" aria-label="RaiFlix home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/raiflix-logo.png" alt="RaiFlix" className="h-7 w-auto sm:h-9" />
         </Link>
@@ -133,10 +202,7 @@ export function Header() {
           className="ml-2 hidden items-center gap-1 md:flex"
           aria-label="Main"
         >
-          <Link
-            href="/"
-            className="rounded-sm px-3 py-2 text-sm text-soft hover:bg-panel-2 hover:text-ink"
-          >
+          <Link href={homeHref} className={navLink}>
             Home
           </Link>
           <details ref={browseRef} className="group relative" open={browseOpen}
@@ -158,115 +224,34 @@ export function Header() {
               Browse ▾
             </summary>
             <div
-              className="absolute left-0 top-full z-50 w-[560px] rounded bg-panel p-4 shadow-xl ring-1 ring-line"
+              className={`absolute left-0 top-full z-50 ${isMovies ? "w-[460px]" : "w-[560px]"} rounded bg-panel p-4 shadow-xl ring-1 ring-line`}
               onClick={(event) => {
                 if ((event.target as Element).closest("a")) setBrowseOpen(false);
               }}
             >
-              <div className="grid grid-cols-3 gap-4">
-                <div>
-                  <h3 className="mb-2 text-xs font-bold uppercase text-mute">
-                    Anime
-                  </h3>
-                  <div className="flex flex-col gap-1 text-sm">
-                    <Link
-                      href="/anime"
-                      className="rounded px-2 py-1 hover:bg-panel-2"
-                    >
-                      Anime series
-                    </Link>
-                    <Link
-                      href="/anime-movies"
-                      className="rounded px-2 py-1 hover:bg-panel-2"
-                    >
-                      Anime movies
-                    </Link>
-                    <Link
-                      href="/top-airing"
-                      className="rounded px-2 py-1 hover:bg-panel-2"
-                    >
-                      Top airing
-                    </Link>
-                    <Link
-                      href="/updates"
-                      className="rounded px-2 py-1 hover:bg-panel-2"
-                    >
-                      New episodes
-                    </Link>
-                    <Link
-                      href="/most-popular"
-                      className="rounded px-2 py-1 hover:bg-panel-2"
-                    >
-                      Most popular
-                    </Link>
-                  </div>
-                </div>
-                <div>
-                  <h3 className="mb-2 text-xs font-bold uppercase text-mute">
-                    Movies &amp; TV
-                  </h3>
-                  <div className="flex flex-col gap-1 text-sm">
-                    <Link
-                      href="/movies"
-                      className="rounded px-2 py-1 hover:bg-panel-2"
-                    >
-                      Movies
-                    </Link>
-                    <Link
-                      href="/series"
-                      className="rounded px-2 py-1 hover:bg-panel-2"
-                    >
-                      TV series
-                    </Link>
-                    <Link
-                      href="/trending"
-                      className="rounded px-2 py-1 hover:bg-panel-2"
-                    >
-                      Trending
-                    </Link>
-                    <Link
-                      href="/az-list"
-                      className="rounded px-2 py-1 hover:bg-panel-2"
-                    >
-                      A–Z list
-                    </Link>
-                  </div>
-                </div>
-                <div>
-                  <h3 className="mb-2 text-xs font-bold uppercase text-mute">
-                    Genres
-                  </h3>
-                  <div className="flex max-h-48 flex-col gap-1 overflow-auto text-sm">
-                    {GENRES.map((g) => (
-                      <Link
-                        key={g}
-                        href={`/genre/${g.toLowerCase().replace(/\s+/g, "-")}`}
-                        className="rounded px-2 py-1 hover:bg-panel-2"
-                      >
-                        {g}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              </div>
+              {isMovies ? <MoviesBrowseMenu /> : <AnimeBrowseMenu />}
             </div>
           </details>
-          <Link
-            href="/schedule"
-            className="rounded-sm px-3 py-2 text-sm text-soft hover:bg-panel-2 hover:text-ink"
-          >
-            Schedule
-          </Link>
-          <Link
-            href="/az-list"
-            className="rounded-sm px-3 py-2 text-sm text-soft hover:bg-panel-2 hover:text-ink"
-          >
-            A–Z
-          </Link>
-          <Link
-            href="/my-board"
-            className="rounded-sm px-3 py-2 text-sm text-soft hover:bg-panel-2 hover:text-ink"
-          >
+          {isMovies ? (
+            <>
+              <Link href="/movies/popular" className={navLink}>
+                Movies
+              </Link>
+              <Link href="/series" className={navLink}>
+                TV series
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link href="/schedule" className={navLink}>
+                Schedule
+              </Link>
+              <Link href="/az-list" className={navLink}>
+                A–Z
+              </Link>
+            </>
+          )}
+          <Link href="/my-board" className={navLink}>
             My List
           </Link>
         </nav>
@@ -286,7 +271,7 @@ export function Header() {
             ref={searchInputRef}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search anime, movies, series…"
+            placeholder={isMovies ? "Search movies & TV…" : "Search anime…"}
             aria-label="Search"
             autoComplete="off"
             role="combobox"
@@ -328,18 +313,20 @@ export function Header() {
                 ))}
               </ul>
               {!suggestions.length && <p role="status" className="px-3 py-3 text-sm text-mute">{searching ? "Searching..." : searchFailed ? "Suggestions unavailable. Press Enter to search." : "No matches found."}</p>}
-              <Link href={`/search?q=${encodeURIComponent(q.trim())}`} onClick={() => { setFocused(false); setSearchOpen(false); }} className="block border-t border-line px-3 py-2 text-sm text-accent">View all results</Link>
+              <Link href={`${searchBase}?q=${encodeURIComponent(q.trim())}`} onClick={() => { setFocused(false); setSearchOpen(false); }} className="block border-t border-line px-3 py-2 text-sm text-accent">View all results</Link>
             </div>
           )}
         </form>
 
-        <Link
-          href="/random"
-          title="Surprise me"
-          className="hidden shrink-0 rounded-sm p-2 hover:bg-panel-2 sm:inline-block"
-        >
-          🎲
-        </Link>
+        {!isMovies && (
+          <Link
+            href="/random"
+            title="Surprise me"
+            className="hidden shrink-0 rounded-sm p-2 hover:bg-panel-2 sm:inline-block"
+          >
+            🎲
+          </Link>
+        )}
         <button
           type="button"
           aria-label={searchOpen ? "Close search" : "Open search"}
@@ -376,62 +363,37 @@ export function Header() {
           aria-label="Mobile"
         >
           <div className="grid grid-cols-2 gap-1 text-sm">
-            <Link
-              href="/"
-              className="rounded px-3 py-2 hover:bg-panel-2"
-              onClick={() => setOpen(false)}
-            >
+            <Link href={homeHref} className="rounded px-3 py-2 hover:bg-panel-2" onClick={() => setOpen(false)}>
               Home
             </Link>
-            <Link
-              href="/anime"
-              className="rounded px-3 py-2 hover:bg-panel-2"
-              onClick={() => setOpen(false)}
-            >
-              Anime
-            </Link>
-            <Link
-              href="/movies"
-              className="rounded px-3 py-2 hover:bg-panel-2"
-              onClick={() => setOpen(false)}
-            >
-              Movies
-            </Link>
-            <Link
-              href="/series"
-              className="rounded px-3 py-2 hover:bg-panel-2"
-              onClick={() => setOpen(false)}
-            >
-              Series
-            </Link>
-            <Link
-              href="/schedule"
-              className="rounded px-3 py-2 hover:bg-panel-2"
-              onClick={() => setOpen(false)}
-            >
-              Schedule
-            </Link>
-            <Link
-              href="/az-list"
-              className="rounded px-3 py-2 hover:bg-panel-2"
-              onClick={() => setOpen(false)}
-            >
-              A–Z
-            </Link>
-            <Link
-              href="/my-board"
-              className="rounded px-3 py-2 hover:bg-panel-2"
-              onClick={() => setOpen(false)}
-            >
+            {isMovies ? (
+              <>
+                <Link href="/movies/popular" className="rounded px-3 py-2 hover:bg-panel-2" onClick={() => setOpen(false)}>Popular movies</Link>
+                <Link href="/movies/trending" className="rounded px-3 py-2 hover:bg-panel-2" onClick={() => setOpen(false)}>Trending movies</Link>
+                <Link href="/movies/top-rated" className="rounded px-3 py-2 hover:bg-panel-2" onClick={() => setOpen(false)}>Top rated movies</Link>
+                <Link href="/movies/now-playing" className="rounded px-3 py-2 hover:bg-panel-2" onClick={() => setOpen(false)}>In theatres</Link>
+                <Link href="/series" className="rounded px-3 py-2 hover:bg-panel-2" onClick={() => setOpen(false)}>Popular series</Link>
+                <Link href="/series/trending" className="rounded px-3 py-2 hover:bg-panel-2" onClick={() => setOpen(false)}>Trending series</Link>
+                <Link href="/series/top-rated" className="rounded px-3 py-2 hover:bg-panel-2" onClick={() => setOpen(false)}>Top rated series</Link>
+              </>
+            ) : (
+              <>
+                <Link href="/anime" className="rounded px-3 py-2 hover:bg-panel-2" onClick={() => setOpen(false)}>Anime series</Link>
+                <Link href="/anime-movies" className="rounded px-3 py-2 hover:bg-panel-2" onClick={() => setOpen(false)}>Anime movies</Link>
+                <Link href="/top-airing" className="rounded px-3 py-2 hover:bg-panel-2" onClick={() => setOpen(false)}>Top airing</Link>
+                <Link href="/updates" className="rounded px-3 py-2 hover:bg-panel-2" onClick={() => setOpen(false)}>New episodes</Link>
+                <Link href="/schedule" className="rounded px-3 py-2 hover:bg-panel-2" onClick={() => setOpen(false)}>Schedule</Link>
+                <Link href="/az-list" className="rounded px-3 py-2 hover:bg-panel-2" onClick={() => setOpen(false)}>A–Z</Link>
+              </>
+            )}
+            <Link href="/my-board" className="rounded px-3 py-2 hover:bg-panel-2" onClick={() => setOpen(false)}>
               My List
             </Link>
-            <Link
-              href="/random"
-              className="rounded px-3 py-2 hover:bg-panel-2"
-              onClick={() => setOpen(false)}
-            >
-              Random
-            </Link>
+            {!isMovies && (
+              <Link href="/random" className="rounded px-3 py-2 hover:bg-panel-2" onClick={() => setOpen(false)}>
+                Random
+              </Link>
+            )}
           </div>
         </nav>
       )}
